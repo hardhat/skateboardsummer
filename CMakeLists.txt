@@ -46,15 +46,16 @@ target_link_libraries(${target_name} PUBLIC zvb_gfx zvb_sound zvb_dma zgdk)
 # Assets
 # -------------------------------
 # Skater frame table (loaded into RAM pages at runtime) and its palette (embedded)
-set(SKATER_GIF ${CMAKE_CURRENT_LIST_DIR}/assets/skater.gif)
+set(SKATER_DIR ${CMAKE_CURRENT_LIST_DIR}/assets/skater)
+file(GLOB SKATER_FRAMES CONFIGURE_DEPENDS ${SKATER_DIR}/*.png)
 set(SKATER_ZFR ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/skater.zfr)
 set(SKATER_ZTP ${CMAKE_BINARY_DIR}/assets/skater.ztp)
 add_custom_command(
     OUTPUT ${SKATER_ZFR} ${SKATER_ZTP}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/assets
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/tools/frames2zeal.py
-            -i ${SKATER_GIF} -o ${SKATER_ZFR} -p ${SKATER_ZTP}
-    DEPENDS ${SKATER_GIF} ${CMAKE_CURRENT_LIST_DIR}/tools/frames2zeal.py
+            -i ${SKATER_DIR} -o ${SKATER_ZFR} -p ${SKATER_ZTP}
+    DEPENDS ${SKATER_FRAMES} ${CMAKE_CURRENT_LIST_DIR}/tools/frames2zeal.py
     COMMENT "Converting skater frames"
     VERBATIM
 )
