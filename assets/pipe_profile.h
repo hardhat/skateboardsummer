@@ -2,6 +2,8 @@
 #ifndef PIPE_PROFILE_H
 #define PIPE_PROFILE_H
 
+#include <stdint.h>
+
 #define PIPE_LIP_Y       96
 #define PIPE_TRANS_TOP_Y 128
 #define PIPE_RADIUS      80
@@ -10,5 +12,20 @@
 #define PIPE_RIGHT_WALL_X 304
 #define PIPE_LEFT_CX     96
 #define PIPE_RIGHT_CX    224
+
+/*
+ * The riding surface, one entry per pixel of arc length, from the left lip (index 0) down the
+ * left wall, across the floor and up the right wall to the right lip. x and y are the screen
+ * position of the board, tx and ty the unit tangent scaled by 64 (towards higher indices).
+ * x never decreases between PIPE_ARC_FIRST and PIPE_ARC_LAST, so a column can be searched.
+ */
+#define PIPE_LEN       444
+#define PIPE_ARC_FIRST 32
+#define PIPE_ARC_LAST  411
+
+extern const uint16_t pipe_x[PIPE_LEN];
+extern const uint8_t pipe_y[PIPE_LEN];
+extern const int8_t pipe_tx[PIPE_LEN];
+extern const int8_t pipe_ty[PIPE_LEN];
 
 #endif

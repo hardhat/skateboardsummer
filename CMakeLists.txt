@@ -36,8 +36,10 @@ add_executable(${target_name}
   src/main.c
   src/assets.c
   src/dma.c
+  src/rider.c
   src/scene.c
   src/skater.c
+  assets/pipe_profile.c
 )
 
 target_include_directories(${target_name} PRIVATE $ENV{ZVB_SDK_PATH}/include)

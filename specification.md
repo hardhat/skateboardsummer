@@ -18,7 +18,7 @@ Uses 320x240 video mode with 8-bit palette (in RGB565 mode).  In that mode there
 Arcade style, one player, side view (as in California Games). 3 attempts of 60 seconds each, with judges' scores after each attempt and a high score table at the end.
 
 ### Gameplay
-- The skater rides back and forth along a U-shaped pipe profile. Position is a single value along the curve; physics is 1D plus airtime, in fixed-point integer math with a lookup table for the profile.
+- The skater rides back and forth along a U-shaped pipe profile. Position is a single value along the curve, so the physics is 1D plus airtime, in fixed-point integer math with a lookup table for the profile (see "Half-pipe physics" below, which is built).
 - Pump on the transitions to gain speed. Exit speed at the lip sets air height.
 - Five tricks: 3 grabs (A + direction) and 2 spins, 180 and 360 (Y + left/right).
 - Score = trick base value x height x combo multiplier. Repeating a trick scores less. A bail resets the combo.
@@ -67,6 +67,20 @@ The scene is two full-screen layers, converted to tiles by `tools/assets2zeal.py
 - **Tile budget** (256 tiles): tile 0 is blank, 238 tiles are for the scene and tiles 238 to 255 are the skater's two 9-tile buffers. The scene uses 177 now: the sky takes 120 because model-drawn pixel art has no repeats, the pipe about 45, the wall 9. About 60 are free for the HUD font and extras. If the sky grows too costly, switch to a simpler sky or merge near-identical tiles.
 - The scene file is loaded by reading the tile set through one temporary RAM page and DMAing each 63-tile chunk to tile VRAM, then loading the palette and the 20x15 tile maps.
 - Verified in the emulator: every pixel of the screen matches the source art, apart from the skater.
+
+## Half-pipe physics
+
+`src/rider.c` moves the skater, once per 60 Hz frame, in fixed point (1/64 pixel, 1/64 pixel per frame) with no floating point.
+- **Surface table:** `tools/make_scene.py` also writes `assets/pipe_profile.c`, one entry per pixel of arc length (444 entries, about 2.2 KB) from the left lip down the left wall, across the floor and up the right wall: the board's screen position and the unit tangent scaled by 64. The physics and the drawn pipe share the same numbers.
+- **Riding:** the skater has a distance `s` along the table and a speed `v`. Gravity accelerates it along the slope (`5/64` px per frame squared times the tangent's y), so it rolls back and forth, and rolling resistance takes 0.2% of its speed per frame. The speed is capped at 5 px per frame. Starting from the lip at rest, it reaches about 4 px per frame on the floor, and a swing from lip to lip takes about 2.5 seconds.
+- **Pumping:** press B (Z on the keyboard). The pump animation plays (24 frames, 3 per animation frame), and at frame 16, when the legs extend, the skater gains 0.5 px per frame in its direction of travel, but only on a transition (not on the flat). One pump per press, and no new one until it finishes. Pumping does not work in the air.
+- **Pushing:** on the flat, left and right on the d-pad push up to 2 px per frame, which is how to get going from a stop.
+- **Leaving a lip:** at either end of the table the skater leaves along the tangent, straight up the wall, with the exit speed capped at 3.1 px per frame and a 0.5 px per frame sideways drift inward, so it comes down on the transition and not on the wall. The cap makes the highest air 62 px above the lip, which is the most that fits on screen (the sprite is held at the top edge beyond that).
+- **Flying:** ordinary gravity, plus left and right on the d-pad leaning up to 1 px per frame sideways. The air is limited to between the walls.
+- **Landing:** when the skater is falling and the board reaches the surface at its column, it lands there. Its velocity is projected onto the slope, and the part into the slope is lost.
+- **Drawing:** the board is drawn at the surface point, moved inward by up to 10 px on steep parts so the skater clears the wall. It faces the direction of travel.
+- **Measured in the emulator,** pumping at best every 24 frames: the first air comes after about 2 seconds, with heights from a small hop to 60 px above the lip depending on pump timing, and landing 40 to 70 px in from the wall. Not pumping, the skater keeps swinging for a long time. The feel is untested with a real controller, so `GRAVITY`, `PUMP_BOOST`, `LAUNCH_MAX` and the resistance in `src/rider.c` are first guesses.
+- **Program memory:** the program's code and data now end at 0x77E7, leaving about 2 KB below the 0x8000 page window. The pipe tables are 2.2 KB of that, and they could be halved because the two sides are mirror images.
 
 ### Risks to prototype first
 - Done: 105 frames read from a real file into 15 OS-allocated pages, streamed by DMA into double-buffered tiles and swapped at vblank, including a mirrored (left-facing) skater and transparent sprite corners. Screenshots from 14 points through the cycle, including the last pages, decoded to the right frame. Quitting frees the pages: the OS relaunch allocated all 105 frames again.

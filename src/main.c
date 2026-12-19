@@ -9,25 +9,16 @@
 #include <zvb_gfx.h>
 #include <zvb_sprite.h>
 
-#include "pipe_profile.h"
+#include "rider.h"
 #include "scene.h"
 #include "skater.h"
-
-#define SPEED           2
-#define TICKS_PER_FRAME 6
 
 /* Sprite coordinates are offset by 16 from the screen */
 #define SPRITE_OFFSET 16
 
-/* For now the skater only slides along the flat floor */
-#define FLOOR_LEFT  (PIPE_LEFT_CX)
-#define FLOOR_RIGHT (PIPE_RIGHT_CX)
-
 static gfx_context vctx;
 
-/* Global so the emulator console can inspect them through the map file */
-uint16_t skater_center_x = 160;
-uint8_t skater_frame;
+/* Global so the emulator console can inspect it through the map file */
 uint8_t skater_frame_count;
 zos_err_t skater_error;
 
@@ -46,8 +37,7 @@ static void fail(zos_err_t err, const char* message) {
 int main(int argc, char** argv) {
     zos_err_t err;
     uint16_t buttons;
-    uint16_t ticks = 0;
-    uint8_t facing_left = 0;
+    int16_t sprite_x, sprite_y;
     const char* scene_file = NULL;
     const char* skater_file = NULL;
 
@@ -69,31 +59,27 @@ int main(int argc, char** argv) {
     skater_frame_count = skater_init(skater_file, &skater_error);
     if (skater_frame_count == 0) fail(skater_error, "skater.zfr");
 
+    rider_init();
     gfx_enable_screen(1);
 
     while (true) {
         buttons = input_read();
         if (buttons & BUTTON_SELECT) break;
 
-        if (buttons & BUTTON_LEFT) {
-            if (skater_center_x > FLOOR_LEFT + SPEED) skater_center_x -= SPEED;
-            facing_left = 1;
-        }
-        if (buttons & BUTTON_RIGHT) {
-            if (skater_center_x < FLOOR_RIGHT - SPEED) skater_center_x += SPEED;
-            facing_left = 0;
-        }
+        rider_update(buttons);
 
-        // DMA the next frame into the hidden tile block during the active display
-        skater_frame = (ticks / TICKS_PER_FRAME) % skater_frame_count;
-        skater_stream(skater_frame);
+        // DMA the animation frame into the hidden tile block during the active display
+        skater_stream(rider.frame);
+
+        // Sprites cannot go above the top of the screen, so the highest airs are held there
+        sprite_x = rider.draw_x - SKATER_CENTER_X + SPRITE_OFFSET;
+        sprite_y = rider.draw_y - SKATER_FEET_Y + SPRITE_OFFSET;
+        if (sprite_y < 0) sprite_y = 0;
 
         // then show it by swapping the sprites' tiles in vblank
         gfx_wait_vblank(&vctx);
-        skater_present(&vctx, skater_center_x - SKATER_CENTER_X + SPRITE_OFFSET,
-                       PIPE_FLOOR_Y - SKATER_FEET_Y + SPRITE_OFFSET, facing_left);
+        skater_present(&vctx, sprite_x, sprite_y, rider.facing_left);
         gfx_wait_end_vblank(&vctx);
-        ticks++;
     }
 
     deinit();
