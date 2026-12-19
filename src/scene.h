@@ -1,0 +1,19 @@
+#ifndef SCENE_H
+#define SCENE_H
+
+#include <stdint.h>
+#include <zos_errors.h>
+#include <zvb_gfx.h>
+
+/* Tiles 238..255 belong to the skater's double buffer, the scene gets the rest */
+#define SCENE_MAX_TILES 238
+#define SCENE_COLS      20
+#define SCENE_ROWS      15
+
+/*
+ * Load the palette, both tile maps and the tile set from scene.zsc (see tools/assets2zeal.py)
+ * into the Video Board. A NULL path searches the default locations.
+ */
+zos_err_t scene_load(gfx_context* ctx, const char* path);
+
+#endif

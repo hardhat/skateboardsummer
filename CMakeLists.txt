@@ -35,35 +35,42 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_executable(${target_name}
   src/main.c
   src/assets.c
+  src/dma.c
+  src/scene.c
   src/skater.c
 )
 
 target_include_directories(${target_name} PRIVATE $ENV{ZVB_SDK_PATH}/include)
 target_include_directories(${target_name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src)
+# pipe_profile.h is generated next to the art by tools/make_scene.py
+target_include_directories(${target_name} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/assets)
 target_link_libraries(${target_name} PUBLIC zvb_gfx zvb_sound zvb_dma zgdk)
 
 # -------------------------------
 # Assets
 # -------------------------------
-# Skater frame table (loaded into RAM pages at runtime) and its palette (embedded)
+# The scene (palette, tile maps, tile set) and the skater frame table are loaded from files at
+# runtime. They share one palette, so tools/assets2zeal.py builds them together.
 set(SKATER_DIR ${CMAKE_CURRENT_LIST_DIR}/assets/skater)
 file(GLOB SKATER_FRAMES CONFIGURE_DEPENDS ${SKATER_DIR}/*.png)
+set(SCENE_ZSC ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/scene.zsc)
 set(SKATER_ZFR ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/skater.zfr)
-set(SKATER_ZTP ${CMAKE_BINARY_DIR}/assets/skater.ztp)
 add_custom_command(
-    OUTPUT ${SKATER_ZFR} ${SKATER_ZTP}
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/assets
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/tools/frames2zeal.py
-            -i ${SKATER_DIR} -o ${SKATER_ZFR} -p ${SKATER_ZTP}
-    DEPENDS ${SKATER_FRAMES} ${CMAKE_CURRENT_LIST_DIR}/tools/frames2zeal.py
-    COMMENT "Converting skater frames"
+    OUTPUT ${SCENE_ZSC} ${SKATER_ZFR}
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/tools/assets2zeal.py
+            --background ${CMAKE_CURRENT_LIST_DIR}/assets/background.png
+            --pipe ${CMAKE_CURRENT_LIST_DIR}/assets/pipe.png
+            --skater ${SKATER_DIR}
+            --scene-out ${SCENE_ZSC} --skater-out ${SKATER_ZFR}
+    DEPENDS ${SKATER_FRAMES}
+            ${CMAKE_CURRENT_LIST_DIR}/assets/background.png
+            ${CMAKE_CURRENT_LIST_DIR}/assets/pipe.png
+            ${CMAKE_CURRENT_LIST_DIR}/tools/assets2zeal.py
+    COMMENT "Converting scene and skater assets"
     VERBATIM
 )
-add_custom_target(${target_name}_skater_asset ALL DEPENDS ${SKATER_ZFR} ${SKATER_ZTP})
-add_dependencies(${target_name} ${target_name}_skater_asset)
-
-# Tilesets and tilemaps will use gif2zeal() and tiled2zeal() from the Video Board SDK
-
+add_custom_target(${target_name}_assets ALL DEPENDS ${SCENE_ZSC} ${SKATER_ZFR})
+add_dependencies(${target_name} ${target_name}_assets)
 # -------------------------------
 # Convert to binary
 # -------------------------------

@@ -9,7 +9,7 @@
  * The skater is 48x48 px: 3 columns of 3 tiles. Each column is drawn with a
  * 16x32 sprite (tile, tile+1) and a 16x16 sprite (tile+2), so a frame is stored
  * column by column, and its 9 tiles are contiguous in RAM and in tile VRAM.
- * tools/frames2zeal.py writes the frame table (.zfr) in this layout.
+ * tools/assets2zeal.py writes the frame table (.zfr) in this layout.
  */
 #define SKATER_COLS        3
 #define SKATER_ROWS        3
@@ -17,6 +17,10 @@
 #define SKATER_TILE_BYTES  256
 #define SKATER_FRAME_BYTES (SKATER_TILES * SKATER_TILE_BYTES)
 #define SKATER_SPRITES     6
+
+/* Painted extent of the art inside the 48x48 frame, measured from assets/skater */
+#define SKATER_FEET_Y   46
+#define SKATER_CENTER_X 24
 
 /*
  * The frame table lives in 16KB RAM pages allocated from the OS. Seven frames
@@ -26,13 +30,13 @@
 #define SKATER_FRAMES_PER_PAGE 7
 #define SKATER_MAX_PAGES       15
 
-/* Default frame table locations, tried in order: the current directory, then the host filesystem's bin/ */
-#define SKATER_FRAME_FILE_1 "skater.zfr"
-#define SKATER_FRAME_FILE_2 "h:/bin/skater.zfr"
+/* Two blocks of 9 tiles at the top of the tile set: one is displayed while DMA fills the other */
+#define SKATER_BLOCK_A_TILE 238
+#define SKATER_BLOCK_B_TILE 247
 
 /*
- * Read the frame table (.zfr) into newly allocated RAM pages. A NULL path searches
- * the default locations. Returns the frame count, or 0 with the reason in *error.
+ * Read the frame table (skater.zfr) into newly allocated RAM pages. A NULL path searches
+ * the default locations (see asset_open). Returns the frame count, or 0 with the reason in *error.
  */
 uint8_t skater_init(const char* path, zos_err_t* error);
 void skater_deinit(void);

@@ -1,15 +1,37 @@
-#include <stdio.h>
-#include <zvb_gfx.h>
+#include <stdint.h>
+#include <zos_errors.h>
+#include <zos_vfs.h>
+
 #include "assets.h"
 
-gfx_error load_palette(gfx_context* ctx) {
-    const size_t palette_size = &_palette_end - &_palette_start;
-    return gfx_palette_load(ctx, &_palette_start, palette_size, 0);
+#define HOST_BIN_DIR "h:/bin/"
+
+zos_dev_t asset_open(const char* name, const char* path) {
+    char host_path[32];
+    zos_dev_t dev;
+    uint8_t i = 0;
+    const char* dir = HOST_BIN_DIR;
+
+    if (path) return open(path, O_RDONLY);
+
+    dev = open(name, O_RDONLY);
+    if (dev >= 0) return dev;
+
+    while (*dir) host_path[i++] = *dir++;
+    while (*name && i < sizeof(host_path) - 1) host_path[i++] = *name++;
+    host_path[i] = 0;
+    return open(host_path, O_RDONLY);
 }
 
-void __assets__(void) __naked {
-    __asm__(
-        "__palette_start:\n"
-        "    .incbin \"assets/skater.ztp\"\n"
-        "__palette_end:\n");
+zos_err_t asset_read(zos_dev_t dev, void* buffer, uint16_t bytes) {
+    uint8_t* p = (uint8_t*) buffer;
+    while (bytes) {
+        uint16_t size = bytes;
+        zos_err_t err = read(dev, p, &size);
+        if (err != ERR_SUCCESS) return err;
+        if (size == 0) return ERR_FAILURE;
+        p += size;
+        bytes -= size;
+    }
+    return ERR_SUCCESS;
 }
