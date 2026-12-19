@@ -52,11 +52,28 @@ The button assignment is a first proposal and is easy to change.
 ### Frame file pipeline
 - The 48x48 frames are PNGs with a transparent background in `assets/skater/`, sorted by name (`pump_000.png` and so on). `tools/assets2zeal.py` converts them at build time into `bin/skater.zfr` (frame table, 8-byte header `ZFR1`, count, columns, rows, then frames in the column-by-column tile layout). It also accepts a GIF or a strip image.
 - At startup the program opens each file in the current directory, then in `h:/bin/`, and `argv[1]` (scene.zsc) and `argv[2]` (skater.zfr) override both. The skater table is read page by page into `palloc` pages through the 0x8000 window. A missing or invalid file prints an error and exits.
-- Art: the skater is generated with PixelLab, character "Skater Large 3" (id `825ffed6-7db4-42ba-8a20-afa142d108cc`): 64x64 canvas, side view, 2 directions, at most 24 colors, made from text alone with no style image. The left-facing skater is the east art flipped by the hardware. The current frames are the 8-frame "pump" animation (pixminimax, east only): a crouch held for three frames, then a rise.
-- Why 64x64 and a shrink: PixelLab draws the figure at a scale set by the canvas, not by the figure size. A 48x48 canvas always gave a figure about 30 px tall (three tries), and a style image locks that scale even on a larger canvas. A 64x64 canvas without a style image draws a 61 px figure in a bolder, more detailed style. The animation comes back on an 88x88 canvas.
-- `tools/fit_frames.py` shrinks the generated frames to fit: `python tools/fit_frames.py --src assets/skater_src --out assets/skater`. All frames share one scale (0.72, so the figure is 44 px tall) and one anchor, so nothing jitters, and it uses nearest-neighbor sampling to keep the pixel outline hard. The board's bottom is at row 46 of the 48x48 frame (`SKATER_FEET_Y`), and the figure is 26 px wide at most, centred on column 24. `assets/skater_src/` holds the generated originals and `assets/skater/` the fitted frames the build uses.
-- Keep new animations on this character, and generate them one direction (east) at a time to save credits. Air tricks (grabs, spins) should ask for wider poses, which now have room: the figure is 44 of 48 px tall but only 26 of 48 wide.
-- `tools/make_test_gif.py` generates a 105-frame numbered test animation, to exercise the full 15-page table. Point `--skater` of `tools/assets2zeal.py` at its GIF to use it.
+- Art: the skater is generated with PixelLab, character "Skater Large 3" (id `825ffed6-7db4-42ba-8a20-afa142d108cc`): 64x64 canvas, side view, 2 directions, at most 24 colors, made from text alone with no style image. The left-facing skater is the east art flipped by the hardware.
+- Why 64x64 and a shrink: PixelLab draws the figure at a scale set by the canvas, not by the figure size. A 48x48 canvas always gave a figure about 30 px tall (three tries), and a style image locks that scale even on a larger canvas. A 64x64 canvas without a style image draws a 61 px figure in a bolder, more detailed style. The animations come back on an 88x88 canvas.
+- `tools/fit_frames.py` shrinks the generated frames to fit: `python tools/fit_frames.py --src assets/skater_src --out assets/skater`. The pump animation sets one scale (0.72, so the standing figure is 44 px tall) and one anchor, saved in `assets/skater_src/fit.json`, and every animation uses them, so the skater keeps its size between animations and nothing jitters. It uses nearest-neighbor sampling to keep the pixel outline hard and warns about any frame the 48x48 frame clips. The board's bottom is at row 46 (`SKATER_FEET_Y`) and the pump's figure is centred on column 24. `assets/skater_src/` holds the generated originals (named `<animation>_NNN.png`) and `assets/skater/` the fitted frames the build uses.
+- Keep new animations on this character, and generate them one direction (east) at a time to save credits. Do not put objects such as "a ramp" in a prompt, because the model draws them into the frames (the first air pose got a red ramp and had to be redone).
+- `tools/make_test_gif.py` generates a 105-frame numbered test animation, to exercise the full 15-page table. Point `--skater` of `tools/assets2zeal.py` at its GIF to use it (it cannot produce the animation header, so it is only for the loader).
+
+### Skater animations
+
+60 frames in 9 RAM pages (of 105 and 15 allowed), and 75 palette colors for the skater. The build writes `build/generated/skater_frames.h` with `SKATER_ANIM_<NAME>_FIRST` and `_COUNT` for each animation, which the code uses instead of frame numbers. Frames are numbered alphabetically by animation name.
+
+| Animation | Frames | What it shows |
+| --- | --- | --- |
+| `pump` | 8 | Crouch held for about three frames, then a rise. Frame 7 is the standing pose. In the game. |
+| `air` | 4 | Neutral pose in the air: knees bent, board under the feet, arms out. |
+| `indy` | 8 | Indy grab: crouched, hand down on the board between the feet. |
+| `melon` | 8 | Melon grab: the board turns up beside the body and the front hand takes it. |
+| `method` | 8 | Method air: stretched out and tilted back, board behind. It is the most dramatic and the widest. |
+| `spin180` | 8 | Half turn: from facing right, through the back, to facing left. |
+| `spin360` | 8 | Full turn: through the back and front, back to the side. |
+| `bail` | 8 | Falls off and tumbles backwards, with the board flipping away. |
+
+All of these come back unclipped in the 48x48 frame. The grabs and the method air are readable but rough, since a text-driven animation does not follow the grab description exactly, and they should be judged in motion in the game. Regenerating any one costs 1 generation.
 
 ## Background and half-pipe
 

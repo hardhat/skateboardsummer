@@ -15,7 +15,7 @@
 #define RIDER_RIDE 0
 #define RIDER_AIR  1
 
-/* Animation frame shown while standing, and the length of a pump in frames */
+/* Frame of the pump animation shown while standing, and the length of a pump in game frames */
 #define RIDER_STAND_FRAME 7
 #define RIDER_PUMP_FRAMES 24
 

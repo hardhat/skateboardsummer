@@ -3,6 +3,7 @@
 
 #include "pipe_profile.h"
 #include "rider.h"
+#include "skater_frames.h"
 
 /* All in 1/64 pixel, per frame or per frame squared */
 #define GRAVITY      5     /* about 0.08 px per frame squared */
@@ -180,6 +181,7 @@ void rider_update(uint16_t buttons) {
         rider.draw_y = rider.y >> 6;
     }
 
-    rider.frame = rider.pump_tick ? (rider.pump_tick - 1) / TICKS_PER_ANIM_FRAME : RIDER_STAND_FRAME;
+    rider.frame = SKATER_ANIM_PUMP_FIRST
+                  + (rider.pump_tick ? (rider.pump_tick - 1) / TICKS_PER_ANIM_FRAME : RIDER_STAND_FRAME);
     previous_buttons = buttons;
 }
