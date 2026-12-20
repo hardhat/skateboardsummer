@@ -71,7 +71,7 @@ static uint16_t column_index(int16_t x) {
     uint16_t high = PIPE_ARC_LAST;
     while (low < high) {
         uint16_t middle = (low + high + 1) >> 1;
-        if ((int16_t) pipe_x[middle] <= x) low = middle;
+        if ((int16_t) pipe_x(middle) <= x) low = middle;
         else high = middle - 1;
     }
     return low;
@@ -81,10 +81,10 @@ static void launch(uint16_t index, int16_t drift) {
     int32_t speed = rider.v;
     if (speed > LAUNCH_MAX) speed = LAUNCH_MAX;
     if (speed < -LAUNCH_MAX) speed = -LAUNCH_MAX;
-    rider.vx = (int16_t) ((speed * pipe_tx[index]) >> 6) + drift;
-    rider.vy = (int16_t) ((speed * pipe_ty[index]) >> 6);
-    rider.x = (int16_t) (pipe_x[index] * 64);
-    rider.y = (int16_t) (pipe_y[index] * 64);
+    rider.vx = (int16_t) ((speed * pipe_tx(index)) >> 6) + drift;
+    rider.vy = (int16_t) ((speed * pipe_ty(index)) >> 6);
+    rider.x = (int16_t) (pipe_x(index) * 64);
+    rider.y = (int16_t) (pipe_y(index) * 64);
     rider.peak_y = rider.y;
     rider.air_tick = 0;
     rider.pending = TRICK_NONE;
@@ -94,7 +94,7 @@ static void launch(uint16_t index, int16_t drift) {
 }
 
 static void land(uint16_t index) {
-    int32_t along = (int32_t) rider.vx * pipe_tx[index] + (int32_t) rider.vy * pipe_ty[index];
+    int32_t along = (int32_t) rider.vx * pipe_tx(index) + (int32_t) rider.vy * pipe_ty(index);
     int16_t height = PIPE_LIP_Y - (rider.peak_y >> 6);
     rider.v = (int16_t) (along >> 6);
     rider.s = (int16_t) (index * 64);
@@ -122,7 +122,7 @@ static void land(uint16_t index) {
 
 static void ride(uint16_t buttons) {
     uint16_t index = (uint16_t) (rider.s >> 6);
-    int16_t slope = pipe_ty[index];
+    int16_t slope = pipe_ty(index);
     int16_t flat = absolute(slope) < PUSH_SLOPE;
 
     rider.v += (int16_t) ((slope * GRAVITY + 32) >> 6);
@@ -180,7 +180,7 @@ static void fly(uint16_t buttons) {
     if (rider.vy > 0) {
         column = rider.x >> 6;
         index = column_index(column);
-        if ((rider.y >> 6) >= (int16_t) pipe_y[index]) land(index);
+        if ((rider.y >> 6) >= (int16_t) pipe_y(index)) land(index);
     }
 }
 
@@ -250,7 +250,7 @@ static void bail(void) {
 /* Pumping: press B on a transition. The skater crouches, then extends, and the extension adds speed */
 static void pump(uint16_t buttons) {
     uint16_t index = (uint16_t) (rider.s >> 6);
-    int16_t slope = pipe_ty[index];
+    int16_t slope = pipe_ty(index);
 
     if (rider.mode == RIDER_AIR) {
         rider.pump_tick = 0;
@@ -298,9 +298,9 @@ void rider_update(uint16_t buttons) {
 
     if (rider.mode == RIDER_RIDE) {
         uint16_t index = (uint16_t) (rider.s >> 6);
-        int16_t inward = (int16_t) (((64 - absolute(pipe_tx[index])) * INWARD) >> 6);
-        rider.draw_x = (int16_t) pipe_x[index] + (index < (PIPE_LEN >> 1) ? inward : -inward);
-        rider.draw_y = pipe_y[index];
+        int16_t inward = (int16_t) (((64 - absolute(pipe_tx(index))) * INWARD) >> 6);
+        rider.draw_x = (int16_t) pipe_x(index) + (index < (PIPE_LEN >> 1) ? inward : -inward);
+        rider.draw_y = pipe_y(index);
     } else {
         rider.draw_x = rider.x >> 6;
         rider.draw_y = rider.y >> 6;

@@ -16,20 +16,31 @@
 #define PIPE_RIGHT_WALL_X 304
 #define PIPE_LEFT_CX     96
 #define PIPE_RIGHT_CX    224
+#define PIPE_SCREEN_W    320
 
 /*
  * The riding surface, one entry per pixel of arc length, from the left lip (index 0) down the
  * left wall, across the floor and up the right wall to the right lip. x and y are the screen
  * position of the board, tx and ty the unit tangent scaled by 64 (towards higher indices).
  * x never decreases between PIPE_ARC_FIRST and PIPE_ARC_LAST, so a column can be searched.
+ *
+ * The pipe is symmetric about the middle of the floor, so only the left half (PIPE_HALF
+ * entries, the last one being the middle of the floor) is stored; the accessors mirror it
+ * for the right half.
  */
-#define PIPE_LEN       444
+#define PIPE_LEN       445
+#define PIPE_HALF      223
 #define PIPE_ARC_FIRST 32
-#define PIPE_ARC_LAST  411
+#define PIPE_ARC_LAST  412
 
-extern const uint16_t pipe_x[PIPE_LEN];
-extern const uint8_t pipe_y[PIPE_LEN];
-extern const int8_t pipe_tx[PIPE_LEN];
-extern const int8_t pipe_ty[PIPE_LEN];
+extern const uint8_t pipe_half_x[PIPE_HALF];
+extern const uint8_t pipe_half_y[PIPE_HALF];
+extern const int8_t pipe_half_tx[PIPE_HALF];
+extern const int8_t pipe_half_ty[PIPE_HALF];
+
+uint16_t pipe_x(uint16_t index);
+uint8_t pipe_y(uint16_t index);
+int8_t pipe_tx(uint16_t index);
+int8_t pipe_ty(uint16_t index);
 
 #endif

@@ -141,43 +141,45 @@ def make_wall(width, height):
 
 
 def surface_point(u):
-    """Position and unit tangent at arc length u along the riding surface, from the left lip.
+    """Position and unit tangent at arc length u along the left half of the riding surface.
 
-    The path runs down the left wall, along the left transition, across the floor, up the right
-    transition and up the right wall. The tangent points in the direction of increasing u.
+    The path runs down the left wall and along the left transition onto the floor. The tangent
+    points in the direction of increasing u. Beyond the transition, the floor is sampled one
+    pixel per entry from where the arc ends, so the half ends exactly at the middle of the floor.
     """
     arc = R * math.pi / 2
     wall = TRANS_TOP_Y - LIP_Y
-    floor = RIGHT_CX - LEFT_CX
     if u <= wall:
         return DECK_W, LIP_Y + u, 0.0, 1.0
     u -= wall
-    if u <= arc:
+    if u < arc:
         t = u / R
         return LEFT_CX - R * math.cos(t), TRANS_TOP_Y + R * math.sin(t), math.sin(t), math.cos(t)
-    u -= arc
-    if u <= floor:
-        return LEFT_CX + u, FLOOR_Y, 1.0, 0.0
-    u -= floor
-    if u <= arc:
-        t = u / R
-        return RIGHT_CX + R * math.sin(t), TRANS_TOP_Y + R * math.cos(t), math.cos(t), -math.sin(t)
-    u -= arc
-    return W - DECK_W, TRANS_TOP_Y - u, 0.0, -1.0
+    u -= math.ceil(arc)
+    return LEFT_CX + u, FLOOR_Y, 1.0, 0.0
 
 
 def surface_table():
+    """The left half of the surface, one entry per pixel of arc length, ending at the floor's middle.
+
+    The full table has 2 * half - 1 entries: the middle entry is shared, and the right half is the
+    left half mirrored (x -> W - x, ty -> -ty).
+    """
     arc = R * math.pi / 2
-    total = 2 * (TRANS_TOP_Y - LIP_Y) + 2 * arc + (RIGHT_CX - LEFT_CX)
-    points = [surface_point(u) for u in range(int(total) + 1)]
     wall = TRANS_TOP_Y - LIP_Y
+    middle = wall + math.ceil(arc) + (W // 2 - LEFT_CX)
+    points = [surface_point(u) for u in range(middle + 1)]
+    assert round(points[-1][0]) == W // 2
+    half = len(points)
     return {
         "x": [round(p[0]) for p in points],
         "y": [round(p[1]) for p in points],
         "tx": [round(p[2] * 64) for p in points],
         "ty": [round(p[3] * 64) for p in points],
+        "half": half,
+        "count": 2 * half - 1,
         "arc_first": wall,
-        "arc_last": int(wall + 2 * arc + (RIGHT_CX - LEFT_CX)),
+        "arc_last": 2 * half - 2 - wall,
     }
 
 
@@ -190,7 +192,8 @@ def c_array(ctype, name, values, per_line=16):
 
 def write_profile(header_path, source_path):
     table = surface_table()
-    count = len(table["x"])
+    count, half = table["count"], table["half"]
+    assert max(table["x"]) < 256
     header_path.write_text(
         "// Copyright (c) 2026 Dale Wick\n"
         "// SPDX-License-Identifier: BSD-3-Clause\n"
@@ -205,20 +208,30 @@ def write_profile(header_path, source_path):
         f"#define PIPE_LEFT_WALL_X {DECK_W}\n"
         f"#define PIPE_RIGHT_WALL_X {W - DECK_W}\n"
         f"#define PIPE_LEFT_CX     {LEFT_CX}\n"
-        f"#define PIPE_RIGHT_CX    {RIGHT_CX}\n\n"
+        f"#define PIPE_RIGHT_CX    {RIGHT_CX}\n"
+        f"#define PIPE_SCREEN_W    {W}\n\n"
         "/*\n"
         " * The riding surface, one entry per pixel of arc length, from the left lip (index 0) down the\n"
         " * left wall, across the floor and up the right wall to the right lip. x and y are the screen\n"
         " * position of the board, tx and ty the unit tangent scaled by 64 (towards higher indices).\n"
         " * x never decreases between PIPE_ARC_FIRST and PIPE_ARC_LAST, so a column can be searched.\n"
+        " *\n"
+        " * The pipe is symmetric about the middle of the floor, so only the left half (PIPE_HALF\n"
+        " * entries, the last one being the middle of the floor) is stored; the accessors mirror it\n"
+        " * for the right half.\n"
         " */\n"
         f"#define PIPE_LEN       {count}\n"
+        f"#define PIPE_HALF      {half}\n"
         f"#define PIPE_ARC_FIRST {table['arc_first']}\n"
         f"#define PIPE_ARC_LAST  {table['arc_last']}\n\n"
-        "extern const uint16_t pipe_x[PIPE_LEN];\n"
-        "extern const uint8_t pipe_y[PIPE_LEN];\n"
-        "extern const int8_t pipe_tx[PIPE_LEN];\n"
-        "extern const int8_t pipe_ty[PIPE_LEN];\n\n"
+        "extern const uint8_t pipe_half_x[PIPE_HALF];\n"
+        "extern const uint8_t pipe_half_y[PIPE_HALF];\n"
+        "extern const int8_t pipe_half_tx[PIPE_HALF];\n"
+        "extern const int8_t pipe_half_ty[PIPE_HALF];\n\n"
+        "uint16_t pipe_x(uint16_t index);\n"
+        "uint8_t pipe_y(uint16_t index);\n"
+        "int8_t pipe_tx(uint16_t index);\n"
+        "int8_t pipe_ty(uint16_t index);\n\n"
         "#endif\n"
     )
     source_path.write_text(
@@ -227,10 +240,24 @@ def write_profile(header_path, source_path):
         "// See LICENSE for the full license text.\n\n"
         "/* Generated by tools/make_scene.py, do not edit. */\n"
         '#include "pipe_profile.h"\n\n'
-        + c_array("uint16_t", "pipe_x", table["x"])
-        + c_array("uint8_t", "pipe_y", table["y"])
-        + c_array("int8_t", "pipe_tx", table["tx"])
-        + c_array("int8_t", "pipe_ty", table["ty"])
+        + c_array("uint8_t", "pipe_half_x", table["x"])
+        + c_array("uint8_t", "pipe_half_y", table["y"])
+        + c_array("int8_t", "pipe_half_tx", table["tx"])
+        + c_array("int8_t", "pipe_half_ty", table["ty"])
+        + "uint16_t pipe_x(uint16_t index) {\n"
+        "    if (index < PIPE_HALF) return pipe_half_x[index];\n"
+        "    return PIPE_SCREEN_W - pipe_half_x[PIPE_LEN - 1 - index];\n"
+        "}\n\n"
+        "uint8_t pipe_y(uint16_t index) {\n"
+        "    return pipe_half_y[index < PIPE_HALF ? index : PIPE_LEN - 1 - index];\n"
+        "}\n\n"
+        "int8_t pipe_tx(uint16_t index) {\n"
+        "    return pipe_half_tx[index < PIPE_HALF ? index : PIPE_LEN - 1 - index];\n"
+        "}\n\n"
+        "int8_t pipe_ty(uint16_t index) {\n"
+        "    if (index < PIPE_HALF) return pipe_half_ty[index];\n"
+        "    return -pipe_half_ty[PIPE_LEN - 1 - index];\n"
+        "}\n"
     )
 
 

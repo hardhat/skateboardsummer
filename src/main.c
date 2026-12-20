@@ -3,7 +3,7 @@
 // See LICENSE for the full license text.
 
 #include <stdint.h>
-#include <stdio.h>
+#include <stdlib.h>
 
 #include <zos_errors.h>
 #include <zos_sys.h>
@@ -34,9 +34,21 @@ static void deinit(void) {
     ioctl(DEV_STDOUT, CMD_RESET_SCREEN, NULL);
 }
 
+static void print(const char* text) {
+    uint16_t size = 0;
+    while (text[size]) size++;
+    write(DEV_STDOUT, text, &size);
+}
+
+/* printf would cost 2.6 KB of the 16 KB program page, so errors are written by hand */
 static void fail(zos_err_t err, const char* message) {
+    char code[] = "Error 00: ";
     deinit();
-    printf("Error[%d] %s\n", err, message);
+    code[6] = '0' + err / 10;
+    code[7] = '0' + err % 10;
+    print(code);
+    print(message);
+    print("\n");
     exit(err);
 }
 

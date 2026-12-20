@@ -95,7 +95,7 @@ The scene is two full-screen layers, converted to tiles by `tools/assets2zeal.py
 ## Half-pipe physics
 
 `src/rider.c` moves the skater, once per 60 Hz frame, in fixed point (1/64 pixel, 1/64 pixel per frame) with no floating point.
-- **Surface table:** `tools/make_scene.py` also writes `assets/pipe_profile.c`, one entry per pixel of arc length (444 entries, about 2.2 KB) from the left lip down the left wall, across the floor and up the right wall: the board's screen position and the unit tangent scaled by 64. The physics and the drawn pipe share the same numbers.
+- **Surface table:** `tools/make_scene.py` also writes `assets/pipe_profile.c`, one entry per pixel of arc length from the left lip down the left wall, across the floor and up the right wall: the board's screen position and the unit tangent scaled by 64. Only the left half is stored and the right half is mirrored (see Program memory below). The physics and the drawn pipe share the same numbers.
 - **Riding:** the skater has a distance `s` along the table and a speed `v`. Gravity accelerates it along the slope (`5/64` px per frame squared times the tangent's y), so it rolls back and forth, and rolling resistance takes 0.2% of its speed per frame. The speed is capped at 5 px per frame. Starting from the lip at rest, it reaches about 4 px per frame on the floor, and a swing from lip to lip takes about 2.5 seconds.
 - **Pumping:** press B (Z on the keyboard). The pump animation plays (24 frames, 3 per animation frame), and at frame 16, when the legs extend, the skater gains 0.5 px per frame in its direction of travel, but only on a transition (not on the flat). One pump per press, and no new one until it finishes. Pumping does not work in the air.
 - **Pushing:** on the flat, left and right on the d-pad push up to 2 px per frame, which is how to get going from a stop.
@@ -104,7 +104,7 @@ The scene is two full-screen layers, converted to tiles by `tools/assets2zeal.py
 - **Landing:** when the skater is falling and the board reaches the surface at its column, it lands there. Its velocity is projected onto the slope, and the part into the slope is lost.
 - **Drawing:** the board is drawn at the surface point, moved inward by up to 10 px on steep parts so the skater clears the wall. It faces the direction of travel.
 - **Measured in the emulator,** pumping at best every 24 frames: the first air comes after about 2 seconds, with heights from a small hop to 60 px above the lip depending on pump timing, and landing 40 to 70 px in from the wall. Not pumping, the skater keeps swinging for a long time. The feel is untested with a real controller, so `GRAVITY`, `PUMP_BOOST`, `LAUNCH_MAX` and the resistance in `src/rider.c` are first guesses.
-- **Program memory:** the program's code and data now end at 0x7AE4, leaving about 1.3 KB below the 0x8000 page window. The pipe tables are 2.2 KB of that, and they could be halved because the two sides are mirror images. Do this before adding the HUD and scoring.
+- **Program memory:** the pipe surface is stored as its left half only (223 entries of 1-byte x, y, tx, ty, about 0.9 KB), and `pipe_x()`, `pipe_y()`, `pipe_tx()`, `pipe_ty()` mirror it for the right half (x becomes 320 - x, ty changes sign). The middle entry is the centre of the floor, so the full table has 445 entries. `printf` was dropped too (2.6 KB for two error messages); errors are written with `write()`. The program's code and data now end at 0x6B71, leaving about 5 KB below the 0x8000 page window for the HUD, scoring and screens.
 
 ## Tricks and bails
 
@@ -146,7 +146,7 @@ WSL's own SDCC is 4.5.0, which differs from the other environments, so build thr
 - [x] Frame table loaded from a file into OS-allocated pages (up to 105 frames)
 - [x] Scene (palette, two tile layers, tile set) loaded from a file
 - [x] SNES controller and keyboard input through ZGDK
-- [ ] Halve the pipe surface tables (mirror the two sides) to free program memory
+- [x] Halve the pipe surface tables (mirror the two sides) to free program memory, and drop printf
 - [ ] Sound: `zvb_sound` initialised, a note sequencer for music, one-shot effects
 - [ ] Clean exit that restores the text console from every screen
 
