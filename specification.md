@@ -137,3 +137,60 @@ Use `default.img` as the ROM: it mounts the host folder as drive `h:`. `os_with_
 `zeal-headless --console` takes the same arguments and scripts the test with `press`, `run`, `rb` and `screenshot`.
 
 WSL's own SDCC is 4.5.0, which differs from the other environments, so build through `zde cmake` rather than the host `cmake`.
+
+## Checklist
+
+### Engine
+- [x] CMake project building in ZDE, with the asset pipeline as build steps
+- [x] 48x48 skater streamed from a RAM frame table by DMA, double buffered, swapped at vblank
+- [x] Frame table loaded from a file into OS-allocated pages (up to 105 frames)
+- [x] Scene (palette, two tile layers, tile set) loaded from a file
+- [x] SNES controller and keyboard input through ZGDK
+- [ ] Halve the pipe surface tables (mirror the two sides) to free program memory
+- [ ] Sound: `zvb_sound` initialised, a note sequencer for music, one-shot effects
+- [ ] Clean exit that restores the text console from every screen
+
+### Half-pipe play
+- [x] Riding physics along the surface table: gravity, resistance, pushing on the flat
+- [x] Pumping on the transitions
+- [x] Launching off the lip, flight, leaning, landing
+- [x] Five tricks: indy, melon, method, 180, 360
+- [x] Bail when landing mid-trick
+- [ ] Tune the feel with a real controller: gravity, pump boost, launch cap, trick durations
+- [ ] Bail on a bad landing angle (landing on the vertical wall, or coming down fakie after an odd spin)
+- [ ] Lip tricks (stall, rock to fakie) if there is room
+
+### Scoring and run structure
+- [ ] Trick values, height bonus, combo multiplier for distinct tricks in one air
+- [ ] Repeated tricks score less; a bail resets the combo
+- [ ] 60-second attempt timer, 3 attempts
+- [ ] Judges' scores after each attempt
+- [ ] High score table, saved to disk if the OS allows
+- [ ] Game-over and restart flow
+
+### Screens and HUD
+- [ ] Font tiles and a text routine on layer 1 (about 60 tiles are free)
+- [ ] HUD during play: time, score, attempt number, last trick name and value
+- [ ] Title screen with Start to play
+- [ ] Attempt-over and judges screen
+- [ ] High score entry and table
+- [ ] Pause (Start) once the preview mode is retired
+
+### Art and animation
+- [x] Skater character and 8 animations from PixelLab, fitted to 48x48
+- [x] Sunset sky, plywood back wall, code-drawn pipe with coping
+- [x] Animation preview mode and desktop GIFs
+- [ ] Hand cleanup of the fitted frames (indy, melon and method especially)
+- [ ] Crowd or judges in the background
+- [ ] Bail variants, or a getting-up animation
+- [ ] Title screen art and a logo
+- [ ] HUD font in the game's style
+
+### Hardware and release
+- [ ] Run on a real Zeal 8-bit with the Video Board: DMA during the active display, keyboard with large DMA transfers, controller timing
+- [ ] Measure the frame-table load time from a TF card
+- [ ] TF card layout and a `zeal.toml` or launcher entry
+- [ ] Tag a first release with the binary and asset files
+
+### Later milestone
+- [ ] Drainage pipe mode: downhill wall riding in a storm drain, reusing the skater and physics
