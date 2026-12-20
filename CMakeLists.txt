@@ -36,8 +36,11 @@ add_executable(${target_name}
   src/main.c
   src/assets.c
   src/dma.c
+  src/game.c
+  src/hud.c
   src/preview.c
   src/rider.c
+  src/score.c
   src/scene.c
   src/skater.c
   assets/pipe_profile.c
@@ -62,22 +65,27 @@ file(GLOB SKATER_FRAMES CONFIGURE_DEPENDS ${SKATER_DIR}/*.png)
 set(SCENE_ZSC ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/scene.zsc)
 set(SKATER_ZFR ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/skater.zfr)
 set(SKATER_HEADER ${GENERATED_DIR}/skater_frames.h)
+set(FONT_HEADER ${GENERATED_DIR}/hud_font.h)
 add_custom_command(
-    OUTPUT ${SCENE_ZSC} ${SKATER_ZFR} ${SKATER_HEADER}
+    OUTPUT ${SCENE_ZSC} ${SKATER_ZFR} ${SKATER_HEADER} ${FONT_HEADER}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${GENERATED_DIR}
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/tools/assets2zeal.py
             --background ${CMAKE_CURRENT_LIST_DIR}/assets/background.png
             --pipe ${CMAKE_CURRENT_LIST_DIR}/assets/pipe.png
             --skater ${SKATER_DIR}
+            --font ${CMAKE_CURRENT_LIST_DIR}/assets/font.png
             --scene-out ${SCENE_ZSC} --skater-out ${SKATER_ZFR} --header ${SKATER_HEADER}
+            --font-header ${FONT_HEADER}
     DEPENDS ${SKATER_FRAMES}
             ${CMAKE_CURRENT_LIST_DIR}/assets/background.png
             ${CMAKE_CURRENT_LIST_DIR}/assets/pipe.png
+            ${CMAKE_CURRENT_LIST_DIR}/assets/font.png
             ${CMAKE_CURRENT_LIST_DIR}/tools/assets2zeal.py
+            ${CMAKE_CURRENT_LIST_DIR}/tools/make_font.py
     COMMENT "Converting scene and skater assets"
     VERBATIM
 )
-add_custom_target(${target_name}_assets ALL DEPENDS ${SCENE_ZSC} ${SKATER_ZFR} ${SKATER_HEADER})
+add_custom_target(${target_name}_assets ALL DEPENDS ${SCENE_ZSC} ${SKATER_ZFR} ${SKATER_HEADER} ${FONT_HEADER})
 add_dependencies(${target_name} ${target_name}_assets)
 
 # -------------------------------

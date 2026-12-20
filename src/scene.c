@@ -59,3 +59,16 @@ zos_err_t scene_load(gfx_context* ctx, const char* path) {
     }
     return ERR_SUCCESS;
 }
+
+void scene_restore_layer1(gfx_context* ctx) {
+    uint8_t row;
+    for (row = 0; row < SCENE_ROWS; row++) {
+        gfx_tilemap_load(ctx, &layer_map[1][row * SCENE_COLS], SCENE_COLS, 1, 0, row);
+    }
+}
+
+void scene_restore_row(gfx_context* ctx, uint8_t row) {
+    if (row < SCENE_ROWS) {
+        gfx_tilemap_load(ctx, &layer_map[1][row * SCENE_COLS], SCENE_COLS, 1, 0, row);
+    }
+}

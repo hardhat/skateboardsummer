@@ -25,7 +25,6 @@ static const animation_t animations[] = {
 };
 #define ANIMATION_COUNT (sizeof(animations) / sizeof(animations[0]))
 
-uint8_t preview_active;
 uint8_t preview_animation;
 uint8_t preview_facing_left;
 uint8_t preview_ticks_per_frame = 6;
@@ -35,16 +34,15 @@ static uint8_t tick;
 static uint8_t paused;
 static uint16_t previous;
 
+void preview_reset(void) {
+    step = 0;
+    tick = 0;
+    paused = 0;
+}
+
 uint8_t preview_update(uint16_t buttons) {
     uint16_t pressed = buttons & ~previous;
     previous = buttons;
-
-    if (pressed & BUTTON_START) {
-        preview_active = !preview_active;
-        step = 0;
-        tick = 0;
-    }
-    if (!preview_active) return 0;
 
     if (pressed & BUTTON_R) {
         preview_animation = (preview_animation + 1) % ANIMATION_COUNT;

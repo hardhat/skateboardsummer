@@ -13,23 +13,15 @@
 #include <zvb_gfx.h>
 #include <zvb_sprite.h>
 
-#include "pipe_profile.h"
-#include "preview.h"
-#include "rider.h"
+#include "game.h"
 #include "scene.h"
 #include "skater.h"
-
-/* Sprite coordinates are offset by 16 from the screen */
-#define SPRITE_OFFSET 16
-
-static gfx_context vctx;
 
 /* Global so the emulator console can inspect it through the map file */
 uint8_t skater_frame_count;
 zos_err_t skater_error;
 
 static void deinit(void) {
-    skater_hide(&vctx);
     skater_deinit();
     ioctl(DEV_STDOUT, CMD_RESET_SCREEN, NULL);
 }
@@ -54,8 +46,7 @@ static void fail(zos_err_t err, const char* message) {
 
 int main(int argc, char** argv) {
     zos_err_t err;
-    uint16_t buttons;
-    int16_t sprite_x, sprite_y;
+    gfx_context vctx;
     const char* scene_file = NULL;
     const char* skater_file = NULL;
 
@@ -77,40 +68,8 @@ int main(int argc, char** argv) {
     skater_frame_count = skater_init(skater_file, &skater_error);
     if (skater_frame_count == 0) fail(skater_error, "skater.zfr");
 
-    rider_init();
     gfx_enable_screen(1);
-
-    while (true) {
-        uint8_t frame;
-        uint8_t facing_left;
-
-        buttons = input_read();
-        if (buttons & BUTTON_SELECT) break;
-
-        // Start toggles the animation preview, which parks the skater on the floor
-        frame = preview_update(buttons);
-        if (preview_active) {
-            facing_left = preview_facing_left;
-            sprite_x = 160 - SKATER_CENTER_X + SPRITE_OFFSET;
-            sprite_y = PIPE_FLOOR_Y - SKATER_FEET_Y + SPRITE_OFFSET;
-        } else {
-            rider_update(buttons);
-            frame = rider.frame;
-            facing_left = rider.facing_left;
-            // Sprites cannot go above the top of the screen, so the highest airs are held there
-            sprite_x = rider.draw_x - SKATER_CENTER_X + SPRITE_OFFSET;
-            sprite_y = rider.draw_y - SKATER_FEET_Y + SPRITE_OFFSET;
-            if (sprite_y < 0) sprite_y = 0;
-        }
-
-        // DMA the animation frame into the hidden tile block during the active display
-        skater_stream(frame);
-
-        // then show it by swapping the sprites' tiles in vblank
-        gfx_wait_vblank(&vctx);
-        skater_present(&vctx, sprite_x, sprite_y, facing_left);
-        gfx_wait_end_vblank(&vctx);
-    }
+    game_run(&vctx);
 
     deinit();
     return 0;

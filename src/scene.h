@@ -20,4 +20,10 @@
  */
 zos_err_t scene_load(gfx_context* ctx, const char* path);
 
+/* Re-upload the saved layer 1 tile map, to undo text or clears over the pipe */
+void scene_restore_layer1(gfx_context* ctx);
+
+/* Re-upload one saved layer 1 row */
+void scene_restore_row(gfx_context* ctx, uint8_t row);
+
 #endif

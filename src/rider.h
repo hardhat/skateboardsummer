@@ -28,6 +28,9 @@
 #define TRICK_SPIN360 5 /* Y + Up or Down */
 #define TRICK_COUNT   6
 
+/* Completed tricks are collected per air for the combo score; the list holds this many */
+#define RIDER_COMBO_MAX 4
+
 /* Frame of the pump animation shown while standing, and the length of a pump in game frames */
 #define RIDER_STAND_FRAME 7
 #define RIDER_PUMP_FRAMES 24
@@ -46,14 +49,15 @@ typedef struct {
     uint8_t trick;       /* TRICK_* in progress, or TRICK_NONE */
     uint8_t trick_tick;  /* game frames into the trick */
     uint8_t trick_done;  /* the trick's animation has finished (a grab may still be held) */
-    uint8_t pending;     /* a finished trick waiting to be credited on landing */
+    uint8_t combo[RIDER_COMBO_MAX]; /* tricks completed during this air */
+    uint8_t combo_n;     /* number of tricks in combo */
     uint8_t bail_tick;   /* 0 when riding normally, else counts through the bail */
     uint8_t air_tick;    /* game frames in the air, for the air animation */
-    uint8_t landed_trick;  /* set for one frame when a trick is landed: its TRICK_* id */
+    uint8_t landed_n;    /* set for one frame after a clean landing: size of the combo landed */
     uint8_t landed_height; /* height of that air above the lip, in pixels */
-    uint8_t bailed;        /* set for one frame when a bail starts */
-    int16_t peak_y;        /* highest board position this air, in 1/64 px */
-    uint8_t trick_count;   /* running totals since rider_init */
+    uint8_t bailed;      /* set for one frame when a bail starts */
+    int16_t peak_y;      /* highest board position this air, in 1/64 px */
+    uint8_t trick_count; /* running totals since rider_init */
     uint8_t bail_count;
 } rider_t;
 

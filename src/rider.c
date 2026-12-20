@@ -61,6 +61,11 @@ static int16_t sign(int16_t value) {
     return value > 0 ? 1 : (value < 0 ? -1 : 0);
 }
 
+/* A completed trick joins this air's combo; extras beyond the list are dropped */
+static void combo_add(uint8_t trick) {
+    if (rider.combo_n < RIDER_COMBO_MAX) rider.combo[rider.combo_n++] = trick;
+}
+
 static int16_t absolute(int16_t value) {
     return value < 0 ? -value : value;
 }
@@ -87,7 +92,7 @@ static void launch(uint16_t index, int16_t drift) {
     rider.y = (int16_t) (pipe_y(index) * 64);
     rider.peak_y = rider.y;
     rider.air_tick = 0;
-    rider.pending = TRICK_NONE;
+    rider.combo_n = 0;
     /* Face into the pipe; only a spin changes that while in the air */
     rider.facing_left = drift < 0;
     rider.mode = RIDER_AIR;
@@ -102,21 +107,21 @@ static void land(uint16_t index) {
 
     if (rider.trick != TRICK_NONE) {
         /* Still mid-trick: a held grab that has played through is fine, anything else wipes out */
-        if (rider.trick_done) rider.pending = rider.trick;
-        else rider.pending = TRICK_NONE;
-        if (!rider.trick_done) {
+        if (rider.trick_done) combo_add(rider.trick);
+        else {
             rider.bail_tick = 1;
             rider.bailed = 1;
             rider.bail_count++;
             rider.v /= BAIL_SPEED_KEPT;
+            rider.combo_n = 0; /* a bail loses the tricks of that air */
         }
         rider.trick = TRICK_NONE;
     }
-    if (rider.pending != TRICK_NONE) {
-        rider.landed_trick = rider.pending;
+    if (rider.combo_n && !rider.bailed) {
+        /* The combo list stays readable this frame: landed_n is the one-frame credit event */
+        rider.landed_n = rider.combo_n;
         rider.landed_height = height < 0 ? 0 : (uint8_t) height;
-        rider.trick_count++;
-        rider.pending = TRICK_NONE;
+        if (rider.trick_count <= 255 - rider.combo_n) rider.trick_count += rider.combo_n;
     }
 }
 
@@ -215,7 +220,7 @@ static void trick(uint16_t buttons) {
     if (info->holds && (buttons & BUTTON_A)) return;
 
     if (info->turns) rider.facing_left = !rider.facing_left;
-    rider.pending = rider.trick;
+    combo_add(rider.trick);
     rider.trick = TRICK_NONE;
 }
 
@@ -272,7 +277,7 @@ void rider_init(void) {
     rider.facing_left = 0;
     rider.pump_tick = 0;
     rider.trick = TRICK_NONE;
-    rider.pending = TRICK_NONE;
+    rider.combo_n = 0;
     rider.bail_tick = 0;
     rider.trick_count = 0;
     rider.bail_count = 0;
@@ -284,7 +289,7 @@ void rider_init(void) {
 
 void rider_update(uint16_t buttons) {
     /* One-frame events from the previous update */
-    rider.landed_trick = TRICK_NONE;
+    rider.landed_n = 0;
     rider.bailed = 0;
 
     /* A bailed skater ignores the controls until back on the board */
