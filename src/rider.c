@@ -28,6 +28,7 @@
 #define BAIL_TICKS_PER_FRAME 4
 #define BAIL_HOLD            30 /* game frames lying on the ground after the tumble */
 #define BAIL_SPEED_KEPT      2  /* speed is divided by this on a bail */
+#define LAND_TX_MIN          16 /* a landing where the tangent x is below this (64 = flat) is on the wall: bail */
 
 /* On a steep part the board is drawn this many pixels inward so the skater stays clear of the wall */
 #define INWARD 10
@@ -98,31 +99,41 @@ static void launch(uint16_t index, int16_t drift) {
     rider.mode = RIDER_AIR;
 }
 
+static void start_bail(void) {
+    rider.bail_tick = 1;
+    rider.bailed = 1;
+    rider.bail_count++;
+    rider.v /= BAIL_SPEED_KEPT;
+    rider.combo_n = 0; /* a bail loses the tricks of that air */
+}
+
 static void land(uint16_t index) {
     int32_t along = (int32_t) rider.vx * pipe_tx(index) + (int32_t) rider.vy * pipe_ty(index);
     int16_t height = PIPE_LIP_Y - (rider.peak_y >> 6);
+    /* Landing where the surface is all but vertical is a slam into the wall, and landing
+     * facing against the direction of travel (an unpaired 180) is a fakie: both wipe out */
+    uint8_t bad_angle = absolute(pipe_tx(index)) < LAND_TX_MIN;
+    uint8_t fakie = (along > 0 && rider.facing_left) || (along < 0 && !rider.facing_left);
     rider.v = (int16_t) (along >> 6);
     rider.s = (int16_t) (index * 64);
     rider.mode = RIDER_RIDE;
 
-    if (rider.trick != TRICK_NONE) {
-        /* Still mid-trick: a held grab that has played through is fine, anything else wipes out */
-        if (rider.trick_done) combo_add(rider.trick);
-        else {
-            rider.bail_tick = 1;
-            rider.bailed = 1;
-            rider.bail_count++;
-            rider.v /= BAIL_SPEED_KEPT;
-            rider.combo_n = 0; /* a bail loses the tricks of that air */
+    if (rider.trick != TRICK_NONE && !rider.trick_done) {
+        /* Still mid-trick, the animation has not played through */
+        start_bail();
+    } else if (bad_angle || fakie) {
+        start_bail();
+    } else {
+        /* A held grab that has played through joins the combo now */
+        if (rider.trick != TRICK_NONE) combo_add(rider.trick);
+        if (rider.combo_n) {
+            /* The combo list stays readable this frame: landed_n is the one-frame credit event */
+            rider.landed_n = rider.combo_n;
+            rider.landed_height = height < 0 ? 0 : (uint8_t) height;
+            if (rider.trick_count <= 255 - rider.combo_n) rider.trick_count += rider.combo_n;
         }
-        rider.trick = TRICK_NONE;
     }
-    if (rider.combo_n && !rider.bailed) {
-        /* The combo list stays readable this frame: landed_n is the one-frame credit event */
-        rider.landed_n = rider.combo_n;
-        rider.landed_height = height < 0 ? 0 : (uint8_t) height;
-        if (rider.trick_count <= 255 - rider.combo_n) rider.trick_count += rider.combo_n;
-    }
+    rider.trick = TRICK_NONE;
 }
 
 static void ride(uint16_t buttons) {
