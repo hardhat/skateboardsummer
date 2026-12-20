@@ -9,6 +9,8 @@
 #include <zvb_gfx.h>
 #include <zvb_sprite.h>
 
+#include "pipe_profile.h"
+#include "preview.h"
 #include "rider.h"
 #include "scene.h"
 #include "skater.h"
@@ -63,22 +65,34 @@ int main(int argc, char** argv) {
     gfx_enable_screen(1);
 
     while (true) {
+        uint8_t frame;
+        uint8_t facing_left;
+
         buttons = input_read();
         if (buttons & BUTTON_SELECT) break;
 
-        rider_update(buttons);
+        // Start toggles the animation preview, which parks the skater on the floor
+        frame = preview_update(buttons);
+        if (preview_active) {
+            facing_left = preview_facing_left;
+            sprite_x = 160 - SKATER_CENTER_X + SPRITE_OFFSET;
+            sprite_y = PIPE_FLOOR_Y - SKATER_FEET_Y + SPRITE_OFFSET;
+        } else {
+            rider_update(buttons);
+            frame = rider.frame;
+            facing_left = rider.facing_left;
+            // Sprites cannot go above the top of the screen, so the highest airs are held there
+            sprite_x = rider.draw_x - SKATER_CENTER_X + SPRITE_OFFSET;
+            sprite_y = rider.draw_y - SKATER_FEET_Y + SPRITE_OFFSET;
+            if (sprite_y < 0) sprite_y = 0;
+        }
 
         // DMA the animation frame into the hidden tile block during the active display
-        skater_stream(rider.frame);
-
-        // Sprites cannot go above the top of the screen, so the highest airs are held there
-        sprite_x = rider.draw_x - SKATER_CENTER_X + SPRITE_OFFSET;
-        sprite_y = rider.draw_y - SKATER_FEET_Y + SPRITE_OFFSET;
-        if (sprite_y < 0) sprite_y = 0;
+        skater_stream(frame);
 
         // then show it by swapping the sprites' tiles in vblank
         gfx_wait_vblank(&vctx);
-        skater_present(&vctx, sprite_x, sprite_y, rider.facing_left);
+        skater_present(&vctx, sprite_x, sprite_y, facing_left);
         gfx_wait_end_vblank(&vctx);
     }
 

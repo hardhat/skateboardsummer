@@ -14,6 +14,9 @@ Later runs read that file, so new animations only need their frames added to `--
 file to choose the scale again. Frames are scaled with nearest-neighbor sampling to keep a hard
 pixel outline, and alpha is never blended.
 
+Fitted frames that already exist in `--out` are left alone, so they can be cleaned up by hand
+after fitting. Pass `--force` to refit them from the source.
+
     python tools/fit_frames.py --src assets/skater_src --out assets/skater
 """
 import argparse
@@ -59,6 +62,8 @@ def main():
     parser.add_argument("--size", type=int, default=48, help="output frame size (square)")
     parser.add_argument("--figure-height", type=int, default=44, help="target height of the reference figure")
     parser.add_argument("--bottom-margin", type=int, default=2, help="empty rows under the board")
+    parser.add_argument("--force", action="store_true",
+                        help="overwrite fitted frames that already exist (by default they are kept, so hand edits survive)")
     args = parser.parse_args()
 
     src = Path(args.src)
@@ -73,11 +78,19 @@ def main():
     files = sorted(src.glob("*.png"))
     if not files:
         sys.exit(f"no PNG files in {src}")
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if not args.force:
+        kept = [f for f in files if (out_dir / f.name).exists()]
+        files = [f for f in files if not (out_dir / f.name).exists()]
+        if kept:
+            print(f"kept {len(kept)} existing frames in {out_dir} (use --force to refit them)")
+        if not files:
+            print("nothing new to fit")
+            return
     frames, _ = load(files)
 
     scale, bottom, center_x = params["scale"], params["bottom"], params["center_x"]
-    out_dir = Path(args.out)
-    out_dir.mkdir(parents=True, exist_ok=True)
     clipped = 0
     for file, frame in zip(files, frames):
         scaled = frame.resize((round(frame.width * scale), round(frame.height * scale)), Image.NEAREST)

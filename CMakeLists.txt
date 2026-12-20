@@ -36,6 +36,7 @@ add_executable(${target_name}
   src/main.c
   src/assets.c
   src/dma.c
+  src/preview.c
   src/rider.c
   src/scene.c
   src/skater.c
