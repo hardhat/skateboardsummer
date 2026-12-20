@@ -15,12 +15,6 @@
 #include "dma.h"
 #include "skater.h"
 
-/*
- * Page 0 holds the OS, page 1 (0x4000) the program and page 3 (0xC000) the
- * stack, so the frame pages are mapped through page 2 while they are filled.
- */
-#define PAGE_WINDOW 0x8000
-
 typedef struct {
     char magic[4];
     uint16_t count;
@@ -38,8 +32,12 @@ static uint8_t block_tile(uint8_t block) {
     return block ? SKATER_BLOCK_B_TILE : SKATER_BLOCK_A_TILE;
 }
 
-/* Read the frames into newly allocated pages, one page at a time through the page window */
-static zos_err_t load_pages(zos_dev_t dev, uint8_t frames, uint8_t* window) {
+/*
+ * Read the frames into newly allocated pages. The pages are never mapped: each frame is read
+ * into the bounce buffer and DMAed to the page's physical address, which is also where the
+ * frame DMA reads from later.
+ */
+static zos_err_t load_pages(zos_dev_t dev, uint8_t frames) {
     while (frames) {
         uint8_t p = page_count;
         uint8_t in_page = frames < SKATER_FRAMES_PER_PAGE ? frames : SKATER_FRAMES_PER_PAGE;
@@ -47,11 +45,8 @@ static zos_err_t load_pages(zos_dev_t dev, uint8_t frames, uint8_t* window) {
         if (err != ERR_SUCCESS) return err;
 
         page_count++;
-        err = pmap(page_index[p], window);
-        if (err != ERR_SUCCESS) return err;
-
-        page_phys[p] = zvb_dma_virt_to_phys(window);
-        err = asset_read(dev, window, (uint16_t) in_page * SKATER_FRAME_BYTES);
+        page_phys[p] = PAGE_PHYSICAL(page_index[p]);
+        err = asset_load_chunks(dev, page_phys[p], (uint16_t) in_page * SKATER_FRAME_BYTES);
         if (err != ERR_SUCCESS) return err;
         frames -= in_page;
     }
@@ -59,8 +54,6 @@ static zos_err_t load_pages(zos_dev_t dev, uint8_t frames, uint8_t* window) {
 }
 
 uint8_t skater_init(const char* path, zos_err_t* error) {
-    uint8_t* window = (uint8_t*) PAGE_WINDOW;
-    uint32_t original = zvb_dma_virt_to_phys(window);
     frame_table_header_t header;
     zos_err_t err;
     zos_dev_t dev = asset_open("skater.zfr", path);
@@ -79,11 +72,8 @@ uint8_t skater_init(const char* path, zos_err_t* error) {
         err = ERR_INVALID_PARAMETER;
     }
     if (err == ERR_SUCCESS) {
-        err = load_pages(dev, (uint8_t) header.count, window);
+        err = load_pages(dev, (uint8_t) header.count);
     }
-
-    /* The DMA reads by physical address, so the pages need not stay mapped */
-    map(window, original);
     close(dev);
 
     if (err != ERR_SUCCESS) {
