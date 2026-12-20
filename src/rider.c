@@ -20,6 +20,10 @@
 #define DRIFT        32    /* sideways speed when leaving a lip, so the landing is on the transition */
 #define FACING_SPEED 16
 #define TICKS_PER_ANIM_FRAME 3
+#define AIR_TICKS_PER_FRAME  6
+#define BAIL_TICKS_PER_FRAME 4
+#define BAIL_HOLD            30 /* game frames lying on the ground after the tumble */
+#define BAIL_SPEED_KEPT      2  /* speed is divided by this on a bail */
 
 /* On a steep part the board is drawn this many pixels inward so the skater stays clear of the wall */
 #define INWARD 10
@@ -32,6 +36,22 @@
 rider_t rider;
 
 static uint16_t previous_buttons;
+
+typedef struct {
+    uint8_t first;
+    uint8_t count;
+    uint8_t holds;      /* a grab: the last frame holds while A is held */
+    uint8_t turns;      /* the skater faces the other way afterwards */
+} trick_info_t;
+
+static const trick_info_t tricks[TRICK_COUNT] = {
+    {0, 0, 0, 0},
+    {SKATER_ANIM_INDY_FIRST, SKATER_ANIM_INDY_COUNT, 1, 0},
+    {SKATER_ANIM_MELON_FIRST, SKATER_ANIM_MELON_COUNT, 1, 0},
+    {SKATER_ANIM_METHOD_FIRST, SKATER_ANIM_METHOD_COUNT, 1, 0},
+    {SKATER_ANIM_SPIN180_FIRST, SKATER_ANIM_SPIN180_COUNT, 0, 1},
+    {SKATER_ANIM_SPIN360_FIRST, SKATER_ANIM_SPIN360_COUNT, 0, 0},
+};
 
 static int16_t sign(int16_t value) {
     return value > 0 ? 1 : (value < 0 ? -1 : 0);
@@ -61,14 +81,39 @@ static void launch(uint16_t index, int16_t drift) {
     rider.vy = (int16_t) ((speed * pipe_ty[index]) >> 6);
     rider.x = (int16_t) (pipe_x[index] * 64);
     rider.y = (int16_t) (pipe_y[index] * 64);
+    rider.peak_y = rider.y;
+    rider.air_tick = 0;
+    rider.pending = TRICK_NONE;
+    /* Face into the pipe; only a spin changes that while in the air */
+    rider.facing_left = drift < 0;
     rider.mode = RIDER_AIR;
 }
 
 static void land(uint16_t index) {
     int32_t along = (int32_t) rider.vx * pipe_tx[index] + (int32_t) rider.vy * pipe_ty[index];
+    int16_t height = PIPE_LIP_Y - (rider.peak_y >> 6);
     rider.v = (int16_t) (along >> 6);
     rider.s = (int16_t) (index * 64);
     rider.mode = RIDER_RIDE;
+
+    if (rider.trick != TRICK_NONE) {
+        /* Still mid-trick: a held grab that has played through is fine, anything else wipes out */
+        if (rider.trick_done) rider.pending = rider.trick;
+        else rider.pending = TRICK_NONE;
+        if (!rider.trick_done) {
+            rider.bail_tick = 1;
+            rider.bailed = 1;
+            rider.bail_count++;
+            rider.v /= BAIL_SPEED_KEPT;
+        }
+        rider.trick = TRICK_NONE;
+    }
+    if (rider.pending != TRICK_NONE) {
+        rider.landed_trick = rider.pending;
+        rider.landed_height = height < 0 ? 0 : (uint8_t) height;
+        rider.trick_count++;
+        rider.pending = TRICK_NONE;
+    }
 }
 
 static void ride(uint16_t buttons) {
@@ -113,11 +158,13 @@ static void fly(uint16_t buttons) {
     int16_t column, index;
 
     rider.vy += GRAVITY;
+    rider.air_tick++;
     if ((buttons & BUTTON_RIGHT) && rider.vx < LEAN_MAX) rider.vx += LEAN_ACCEL;
     if ((buttons & BUTTON_LEFT) && rider.vx > -LEAN_MAX) rider.vx -= LEAN_ACCEL;
 
     rider.x += rider.vx;
     rider.y += rider.vy;
+    if (rider.y < rider.peak_y) rider.peak_y = rider.y;
     if (rider.x < AIR_MIN_X) {
         rider.x = AIR_MIN_X;
         rider.vx = 0;
@@ -126,13 +173,73 @@ static void fly(uint16_t buttons) {
         rider.vx = 0;
     }
 
-    if (rider.vx > FACING_SPEED) rider.facing_left = 0;
-    if (rider.vx < -FACING_SPEED) rider.facing_left = 1;
-
     if (rider.vy > 0) {
         column = rider.x >> 6;
         index = column_index(column);
         if ((rider.y >> 6) >= (int16_t) pipe_y[index]) land(index);
+    }
+}
+
+/* Tricks: A with a direction starts a grab, Y a spin, once the skater is in the air */
+static void trick(uint16_t buttons) {
+    uint16_t pressed = buttons & ~previous_buttons;
+    const trick_info_t* info;
+
+    if (rider.mode != RIDER_AIR) return;
+
+    if (rider.trick == TRICK_NONE) {
+        if (pressed & BUTTON_A) {
+            if (buttons & BUTTON_UP) rider.trick = TRICK_METHOD;
+            else if (buttons & (BUTTON_LEFT | BUTTON_RIGHT)) rider.trick = TRICK_MELON;
+            else rider.trick = TRICK_INDY;
+        } else if (pressed & BUTTON_Y) {
+            rider.trick = (buttons & (BUTTON_UP | BUTTON_DOWN)) ? TRICK_SPIN360 : TRICK_SPIN180;
+        }
+        if (rider.trick == TRICK_NONE) return;
+        rider.trick_tick = 0;
+        rider.trick_done = 0;
+    }
+
+    info = &tricks[rider.trick];
+    if (rider.trick_tick < info->count * TICKS_PER_ANIM_FRAME) {
+        rider.trick_tick++;
+        return;
+    }
+
+    /* The animation has played through: a grab keeps its pose while A is held */
+    rider.trick_done = 1;
+    if (info->holds && (buttons & BUTTON_A)) return;
+
+    if (info->turns) rider.facing_left = !rider.facing_left;
+    rider.pending = rider.trick;
+    rider.trick = TRICK_NONE;
+}
+
+/* Which skater frame to show this game frame */
+static uint8_t choose_frame(void) {
+    if (rider.bail_tick) {
+        uint8_t step = (rider.bail_tick - 1) / BAIL_TICKS_PER_FRAME;
+        if (step >= SKATER_ANIM_BAIL_COUNT) step = SKATER_ANIM_BAIL_COUNT - 1;
+        return SKATER_ANIM_BAIL_FIRST + step;
+    }
+    if (rider.mode == RIDER_AIR) {
+        if (rider.trick != TRICK_NONE) {
+            const trick_info_t* info = &tricks[rider.trick];
+            uint8_t step = rider.trick_tick / TICKS_PER_ANIM_FRAME;
+            if (step >= info->count) step = info->count - 1;
+            return info->first + step;
+        }
+        return SKATER_ANIM_AIR_FIRST + (rider.air_tick / AIR_TICKS_PER_FRAME) % SKATER_ANIM_AIR_COUNT;
+    }
+    return SKATER_ANIM_PUMP_FIRST
+           + (rider.pump_tick ? (rider.pump_tick - 1) / TICKS_PER_ANIM_FRAME : RIDER_STAND_FRAME);
+}
+
+/* While bailed the skater slides to a stop and nothing else responds */
+static void bail(void) {
+    if (!rider.bail_tick) return;
+    if (++rider.bail_tick > SKATER_ANIM_BAIL_COUNT * BAIL_TICKS_PER_FRAME + BAIL_HOLD) {
+        rider.bail_tick = 0;
     }
 }
 
@@ -160,6 +267,11 @@ void rider_init(void) {
     rider.mode = RIDER_RIDE;
     rider.facing_left = 0;
     rider.pump_tick = 0;
+    rider.trick = TRICK_NONE;
+    rider.pending = TRICK_NONE;
+    rider.bail_tick = 0;
+    rider.trick_count = 0;
+    rider.bail_count = 0;
     rider.s = 2 * 64; /* drop in from the left lip */
     rider.v = 0;
     previous_buttons = 0;
@@ -167,7 +279,16 @@ void rider_init(void) {
 }
 
 void rider_update(uint16_t buttons) {
+    /* One-frame events from the previous update */
+    rider.landed_trick = TRICK_NONE;
+    rider.bailed = 0;
+
+    /* A bailed skater ignores the controls until back on the board */
+    if (rider.bail_tick) buttons = 0;
+
+    bail();
     pump(buttons);
+    trick(buttons);
     if (rider.mode == RIDER_RIDE) ride(buttons);
     else fly(buttons);
 
@@ -181,7 +302,6 @@ void rider_update(uint16_t buttons) {
         rider.draw_y = rider.y >> 6;
     }
 
-    rider.frame = SKATER_ANIM_PUMP_FIRST
-                  + (rider.pump_tick ? (rider.pump_tick - 1) / TICKS_PER_ANIM_FRAME : RIDER_STAND_FRAME);
+    rider.frame = choose_frame();
     previous_buttons = buttons;
 }

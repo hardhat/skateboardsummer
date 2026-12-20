@@ -20,7 +20,7 @@ Arcade style, one player, side view (as in California Games). 3 attempts of 60 s
 ### Gameplay
 - The skater rides back and forth along a U-shaped pipe profile. Position is a single value along the curve, so the physics is 1D plus airtime, in fixed-point integer math with a lookup table for the profile (see "Half-pipe physics" below, which is built).
 - Pump on the transitions to gain speed. Exit speed at the lip sets air height.
-- Five tricks: 3 grabs (A + direction) and 2 spins, 180 and 360 (Y + left/right).
+- Five tricks, all in the air: 3 grabs (A, with Up for a method, Left or Right for a melon, otherwise an indy) and 2 spins (Y for a 180, Y with Up or Down for a 360).
 - Score = trick base value x height x combo multiplier. Repeating a trick scores less. A bail resets the combo.
 - A landing is judged by the board angle against the slope. A bad landing is a bail with a short tumble animation.
 
@@ -31,9 +31,12 @@ SNES controller on port 1 is the primary input, with the keyboard as an alternat
 | --- | --- | --- |
 | Push / lean | D-pad left/right | Left/Right |
 | Pump | B | Z or Space |
-| Grab tricks (with a direction) | A | X |
-| Spins | Y | A |
-| Pause | Start | Enter |
+| Indy grab (in the air) | A | X |
+| Melon grab | A + Left or Right | X + Left or Right |
+| Method air | A + Up | X + Up |
+| Spin 180 | Y | A |
+| Spin 360 | Y + Up or Down | A + Up or Down |
+| Animation preview (for now) | Start | Enter |
 | Quit | Select | R Shift or Quote |
 
 The button assignment is a first proposal and is easy to change.
@@ -101,7 +104,18 @@ The scene is two full-screen layers, converted to tiles by `tools/assets2zeal.py
 - **Landing:** when the skater is falling and the board reaches the surface at its column, it lands there. Its velocity is projected onto the slope, and the part into the slope is lost.
 - **Drawing:** the board is drawn at the surface point, moved inward by up to 10 px on steep parts so the skater clears the wall. It faces the direction of travel.
 - **Measured in the emulator,** pumping at best every 24 frames: the first air comes after about 2 seconds, with heights from a small hop to 60 px above the lip depending on pump timing, and landing 40 to 70 px in from the wall. Not pumping, the skater keeps swinging for a long time. The feel is untested with a real controller, so `GRAVITY`, `PUMP_BOOST`, `LAUNCH_MAX` and the resistance in `src/rider.c` are first guesses.
-- **Program memory:** the program's code and data now end at 0x77E7, leaving about 2 KB below the 0x8000 page window. The pipe tables are 2.2 KB of that, and they could be halved because the two sides are mirror images.
+- **Program memory:** the program's code and data now end at 0x7AE4, leaving about 1.3 KB below the 0x8000 page window. The pipe tables are 2.2 KB of that, and they could be halved because the two sides are mirror images. Do this before adding the HUD and scoring.
+
+## Tricks and bails
+
+In `src/rider.c`, once the skater is in the air:
+- **Starting a trick:** pressing A starts a grab and pressing Y a spin, chosen by the d-pad direction held at that moment (see Controls). Only one trick runs at a time; the next can start as soon as the previous one finishes, so a long air can hold several.
+- **Playing:** a trick's animation runs at 3 game frames per animation frame, so an 8-frame trick takes 24 game frames (0.4 s). The direction held during a trick still leans the skater.
+- **Grabs hold:** after a grab has played through, the skater keeps the grab pose for as long as A is held, then returns to the neutral air pose when A is released. The grab counts from the moment it has played through, whether A is still held at landing or not.
+- **Spins turn:** a 180 leaves the skater facing the other way; a 360 does not. In the air the skater faces into the pipe from the launch, and only spins change that; on landing the direction of travel takes over again.
+- **Landing:** a trick that has finished (or a grab that is held past its animation) is credited on landing: `rider.landed_trick` holds its id and `rider.landed_height` the air's height above the lip for one frame, and `rider.trick_count` increments. Landing while a trick is still playing is a **bail**: the bail animation plays (8 frames at 4 game frames each, then 30 frames on the ground), speed is halved, the controls are ignored, and the tricks of that air are lost (`rider.bailed` for one frame, `rider.bail_count`).
+- **Neutral air pose:** when no trick is playing, the 4-frame air animation loops at 6 game frames per frame.
+- **Tested in the emulator** with scripted key taps: indys credited on landing (2 airs, 2 tricks), 180s flipping the facing twice in one air, a late 180 turning into a bail with the right animation and timing, and method, melon and 360 selected by their direction modifiers.
 
 ### Risks to prototype first
 - Done: 105 frames read from a real file into 15 OS-allocated pages, streamed by DMA into double-buffered tiles and swapped at vblank, including a mirrored (left-facing) skater and transparent sprite corners. Screenshots from 14 points through the cycle, including the last pages, decoded to the right frame. Quitting frees the pages: the OS relaunch allocated all 105 frames again.
