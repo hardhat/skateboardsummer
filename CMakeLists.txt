@@ -7,7 +7,7 @@ set(APP_VERSION_MAJOR 0)
 set(APP_VERSION_MINOR 0)
 set(APP_VERSION_PATCH 1)
 set(APP_NAME "Skateboard Summer")
-set(target_name "skateboardsummer")
+set(target_name "sksum")
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/bin)
 file(MAKE_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
@@ -38,6 +38,7 @@ add_executable(${target_name}
   src/dma.c
   src/game.c
   src/hud.c
+  src/music.c
   src/preview.c
   src/rider.c
   src/score.c
@@ -85,7 +86,20 @@ add_custom_command(
     COMMENT "Converting scene and skater assets"
     VERBATIM
 )
-add_custom_target(${target_name}_assets ALL DEPENDS ${SCENE_ZSC} ${SKATER_ZFR} ${SKATER_HEADER} ${FONT_HEADER})
+# The background music: tools/make_music.py writes assets/play.zmt and the header
+# with the same bytes embedded in the program (src/music.c reads them with the tracker).
+set(PLAY_ZMT ${CMAKE_CURRENT_LIST_DIR}/assets/play.zmt)
+set(BGM_HEADER ${GENERATED_DIR}/bgm_play.h)
+add_custom_command(
+    OUTPUT ${PLAY_ZMT} ${BGM_HEADER}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${GENERATED_DIR}
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/tools/make_music.py
+            --zmt-out ${PLAY_ZMT} --header-out ${BGM_HEADER}
+    DEPENDS ${CMAKE_CURRENT_LIST_DIR}/tools/make_music.py
+    COMMENT "Writing the background music"
+    VERBATIM
+)
+add_custom_target(${target_name}_assets ALL DEPENDS ${SCENE_ZSC} ${SKATER_ZFR} ${SKATER_HEADER} ${FONT_HEADER} ${PLAY_ZMT} ${BGM_HEADER})
 add_dependencies(${target_name} ${target_name}_assets)
 
 # -------------------------------

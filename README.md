@@ -16,12 +16,17 @@ Work in progress. What runs today:
 - A 48x48 skater animated from a frame table in RAM and streamed to video memory by DMA, double
   buffered, so the frame count is not limited by tile memory.
 - Riding physics along the pipe surface: gravity, pumping, launching off the lip, flight and landing.
-- Five tricks in the air (indy, melon, method, 180, 360), with a bail when you land mid-trick.
+- Five tricks in the air (indy, melon, method, 180, 360) collected into per-air combos, and three
+  ways to bail: landing mid-trick, landing fakie after an odd number of 180s, and slamming the wall.
+- Three 60-second attempts, scoring (trick value x air x combo, repeats worth less), judges after
+  each attempt, a HUD, a title screen, pause, and a high score table saved to `h:/skate.hsc`.
+- Surf-rock background music: original ZMT tracker modules written by `tools/make_music.py` and
+  embedded in the program.
 - An animation preview mode.
 
-Still to come: the 60-second timer and three attempts, scoring and judges, a HUD, sound, a title
-screen and high scores. See [specification.md](specification.md) for the design and the
-engineering notes.
+Still to come: four more songs (the plan is five, about 60 s each), one-shot sound effects, lip
+tricks, feel tuning with a real controller, and real hardware verification. See
+[specification.md](specification.md) for the design and the engineering notes.
 
 ## Controls
 
@@ -36,10 +41,30 @@ An SNES controller on port 1, or the keyboard.
 | Method air | A + Up | X + Up |
 | Spin 180 | Y | A |
 | Spin 360 | Y + Up or Down | A + Up or Down |
-| Animation preview | Start | Enter |
-| Quit | Select | Right Shift or Quote |
+| Start an attempt; pause; resume | Start | Enter |
+| Animation preview (at the title or paused) | B | Z or Space |
+| Abandon the run back to the title | Select | Right Shift or Quote |
+| Quit the program (at the title) | Select | Right Shift or Quote |
 
-Tricks are credited when you land. Landing while one is still playing is a bail.
+## Landing tricks
+
+Tricks count when you land with their animation finished, and a bad landing is a bail that loses
+the air's tricks. The HUD popup names the reason: `BAIL`, `FAKIE!` or `SLAM!`.
+
+- **Finish before touchdown.** A grab takes about 0.4 s and a spin longer, so press shortly after
+  takeoff, not near the peak. Higher airs give more room.
+- **Spins must complete.** A 180 leaves you facing the way you came, so one 180 always lands
+  backwards: that is a `FAKIE!`. Land spins in full turns - two 180s, or one 360 (Y + Up). This
+  means a grab plus a single 180 cannot be landed; the combo that sticks is grab + 360 (X and A +
+  Up). Each completed spin flips the skater sprite, so you can watch the facing.
+- **Land on the curve, not the wall.** In the air the d-pad leans you; lean back toward the lip you
+  launched from and you hit the steep wall high up, a `SLAM!`. A light lean to the far side puts
+  you on the transition, which is clean.
+- **Build the air first.** Pump (B) just as the board reaches a transition, before the lip; more
+  speed means more height, and the height bonus multiplies everything you land.
+
+Score is `trick value x (1 + height/32)` for each trick, times the number of different tricks in
+the air (up to 4); repeating a trick within one attempt scores half of the previous.
 
 ## Building
 
@@ -73,12 +98,13 @@ the TF card and run the binary from there.
 
 | Path | Contents |
 | --- | --- |
-| `src/` | The game: `main.c`, `rider.c` (physics and tricks), `skater.c` (DMA frame streaming), `scene.c` (tile layers), `preview.c`, `dma.c`, `assets.c` |
+| `src/` | The game: `main.c`, `game.c` (screens and run flow), `rider.c` (physics and tricks), `score.c`, `hud.c`, `music.c` (ZMT playback), `skater.c` (DMA frame streaming), `scene.c` (tile layers), `preview.c`, `dma.c`, `assets.c` |
 | `assets/skater/` | The skater's 48x48 animation frames, as used by the build |
 | `assets/skater_src/` | The frames as generated, before fitting |
 | `assets/sky/` | Alternative skies |
 | `assets/background.png`, `assets/pipe.png` | The two scene layers, drawn by `tools/make_scene.py` |
-| `tools/` | Asset pipeline: `make_scene.py`, `assets2zeal.py`, `fit_frames.py` |
+| `assets/play.zmt` | The background song, written by `tools/make_music.py` (also embedded in the program) |
+| `tools/` | Asset pipeline: `make_scene.py`, `assets2zeal.py`, `make_font.py`, `make_music.py`, `fit_frames.py` |
 
 ## Credits
 

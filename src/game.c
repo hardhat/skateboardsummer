@@ -8,6 +8,7 @@
 
 #include "game.h"
 #include "hud.h"
+#include "music.h"
 #include "pipe_profile.h"
 #include "preview.h"
 #include "rider.h"
@@ -142,6 +143,7 @@ static void play_update(uint16_t buttons, uint16_t pressed) {
     }
     if (pressed & BUTTON_START) {
         state = ST_PAUSE;
+        bgm_mute();
         hud_text_centered("PAUSED", 7);
         return;
     }
@@ -157,7 +159,8 @@ static void play_update(uint16_t buttons, uint16_t pressed) {
         show_popup(score_trick_name(best), points);
     } else if (rider.bailed) {
         score_bail();
-        show_popup("BAIL", 0);
+        show_popup(rider.bail_reason == BAIL_FAKIE ? "FAKIE!"
+                 : rider.bail_reason == BAIL_ANGLE ? "SLAM!" : "BAIL", 0);
     }
 
     if (time_left) time_left--;
@@ -193,6 +196,7 @@ static void judges_update(uint16_t pressed) {
     hud_text_centered("FINAL SCORE", 5);
     fmt(copy(line, ""), score_total);
     hud_text_centered(line, 6);
+    bgm_mute(); /* hiscore_add blocks in its own loop: stop any held note first */
     rank = hiscore_add(score_total);
     input_flush();
     if (rank >= 0) {
@@ -215,11 +219,13 @@ void game_run(gfx_context* context) {
     hud_init(ctx);
     hiscore_cfg.context = ctx;
     hiscore_init(&hiscore_cfg);
+    bgm_init();
 
     state = ST_TITLE;
     attempt = 1;
     score_total = 0;
     show_title();
+    bgm_play();
 
     while (true) {
         buttons = input_read();
@@ -228,12 +234,21 @@ void game_run(gfx_context* context) {
         dbg_state = state;
         dbg_time_left = time_left;
 
+        /* Pause and the preview freeze the song, every other screen advances it.
+         * Tick before the switch: the frame that enters a silent state must not
+         * play one more step after the mute. */
+        if (state != ST_PAUSE && state != ST_PREVIEW) bgm_tick();
+
         switch (state) {
             case ST_TITLE:
-                if (pressed & BUTTON_SELECT) return;
+                if (pressed & BUTTON_SELECT) {
+                    bgm_mute();
+                    return;
+                }
                 if (pressed & BUTTON_B) {
                     preview_return = ST_TITLE;
                     preview_reset();
+                    bgm_mute();
                     hud_clear();
                     state = ST_PREVIEW;
                 }
@@ -258,6 +273,7 @@ void game_run(gfx_context* context) {
                 if (pressed & BUTTON_B) {
                     preview_return = ST_PAUSE;
                     preview_reset();
+                    bgm_mute();
                     hud_clear();
                     state = ST_PREVIEW;
                 }

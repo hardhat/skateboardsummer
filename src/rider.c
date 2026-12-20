@@ -99,9 +99,10 @@ static void launch(uint16_t index, int16_t drift) {
     rider.mode = RIDER_AIR;
 }
 
-static void start_bail(void) {
+static void start_bail(uint8_t reason) {
     rider.bail_tick = 1;
     rider.bailed = 1;
+    rider.bail_reason = reason;
     rider.bail_count++;
     rider.v /= BAIL_SPEED_KEPT;
     rider.combo_n = 0; /* a bail loses the tricks of that air */
@@ -120,9 +121,9 @@ static void land(uint16_t index) {
 
     if (rider.trick != TRICK_NONE && !rider.trick_done) {
         /* Still mid-trick, the animation has not played through */
-        start_bail();
+        start_bail(BAIL_MIDTRICK);
     } else if (bad_angle || fakie) {
-        start_bail();
+        start_bail(fakie ? BAIL_FAKIE : BAIL_ANGLE);
     } else {
         /* A held grab that has played through joins the combo now */
         if (rider.trick != TRICK_NONE) combo_add(rider.trick);
@@ -290,6 +291,7 @@ void rider_init(void) {
     rider.trick = TRICK_NONE;
     rider.combo_n = 0;
     rider.bail_tick = 0;
+    rider.bail_reason = 0;
     rider.trick_count = 0;
     rider.bail_count = 0;
     rider.s = 2 * 64; /* drop in from the left lip */
