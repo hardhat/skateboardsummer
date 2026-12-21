@@ -4,8 +4,9 @@
 # See LICENSE for the full text.
 
 """
-make_music: write the background songs as ZMT files (play.zmt, title.zmt) into
-the --out-dir folders (assets/ to keep, bin/ for the game to load from h:/bin/).
+make_music: write the five songs as ZMT files (title, play, judges, table,
+preview) into the --out-dir folders (assets/ to keep, bin/ for the game to
+load from h:/bin/).
 
 ZMT is the tracker format src/music.c plays with ZGDK's tracker: one zmt_tick
 per game frame, and one pattern decoded into RAM at a time (zmt_pattern_rom_load
@@ -246,9 +247,251 @@ TITLE = [
 
 TITLE_ARRANGEMENT = [0, 1, 2, 3, 4, 5, 2, 3, 0, 1, 5]  # ~47 s, 6 patterns > the pool of 4
 
+# "GREEN ROOM": the judges screen. Sunny G major, quarters over an easy backbeat,
+# an easy wind-down after the run. Tempo 28: 16 arrangement cells make 59.7 s,
+# and the 6 patterns cycle through the pool of 4 with a whole section of margin.
+JUDGES = [
+    [  # A: G
+        voice("square", 75,
+              "G4 . . . B4 . . . D5 . . . B4 . . . "
+              "G4 . . . A4 . . . B4 . C5 . B4 . . ."),
+        voice("triangle", 100,
+              "G2 . . . G2 . . . D2 . . . D2 . . . "
+              "G2 . . . G2 . . . B1 . . . D2 . . ."),
+        voice("noise", 25,
+              "k . h . s . h . k . h . s . h . "
+              "k . h . s . h . k . h . s s s ."),
+        None,
+    ],
+    [  # B: C
+        voice("square", 75,
+              "C5 . . . B4 . . . A4 . . . G4 . . . "
+              "A4 . . . . . . . B4 . C5 . D5 . . ."),
+        voice("triangle", 100,
+              "C2 . . . C2 . . . G2 . . . G2 . . . "
+              "C2 . . . A1 . . . G2 . . . G2 . . ."),
+        voice("noise", 25,
+              "k . h . s . h . k . h k s . h . "
+              "k . h . s . h . k . h . s . s s"),
+        None,
+    ],
+    [  # C: the E minor shade
+        voice("square", 75,
+              "E4 . . . G4 . . . B4 . . . A4 . . . "
+              "G4 . . . . . . . A4 . B4 . G4 . . ."),
+        voice("triangle", 100,
+              "E2 . . . E2 . . . B1 . . . B1 . . . "
+              "E2 . . . E2 . . . A1 . . . B1 . . ."),
+        voice("noise", 25,
+              "k . h . s . h . k . h . s . h . "
+              "k . . . h . k . s . h . s s h ."),
+        None,
+    ],
+    [  # D: D
+        voice("square", 75,
+              "D5 . . . D5 . . . C5 . . . B4 . . . "
+              "D5 . . . B4 . C5 . D5 . . . . . . ."),
+        voice("triangle", 100,
+              "D2 . . . D2 . . . A1 . . . A1 . . . "
+              "D2 . . . D2 . . . A1 . . . C2 . . ."),
+        voice("noise", 25,
+              "k . h . s . h . k . h . s . h . "
+              "k . h . s . h . s . s . h h h ."),
+        None,
+    ],
+    [  # E: the A minor turn
+        voice("square", 75,
+              "A4 . B4 . C5 . B4 . A4 . . . G4 . . . "
+              "E5 . . . D5 . . . C5 . B4 . A4 . . ."),
+        voice("triangle", 100,
+              "A1 . . . A1 . . . E2 . . . E2 . . . "
+              "A1 . . . A1 . . . B1 . . . F2 . . ."),
+        voice("noise", 25,
+              "k . h . s . h . k . h k s . h . "
+              "k . h . s . h . k . h . s s s ."),
+        None,
+    ],
+    [  # F: the turnaround home
+        voice("square", 75,
+              "G4 . . . . . . . A4 . . . B4 . . . "
+              "D5 . . . . . . . B4 . . . G4 . - ."),
+        voice("triangle", 100,
+              "G2 . . . . . . . D2 . . . G2 . . . "
+              "C2 . . . . . . . G2 . . . D2 . . ."),
+        voice("noise", 25,
+              "k . . . s . . . k . h . s . h . "
+              "k . . . s . h . s . s . h . . ."),
+        None,
+    ],
+]
+
+JUDGES_ARRANGEMENT = [0, 1, 2, 3, 0, 4, 1, 5, 2, 3, 4, 0, 1, 5, 2, 0]  # 16 cells, 59.7 s
+
+# "TALLY HALL": the high-score table. E minor, sparse and tense like a
+# rehearsal-studio vamp, with a high wail over the top while the initials
+# get punched in. Tempo 32: 14 cells make 59.7 s.
+TABLE = [
+    [  # A: the vamp, E minor
+        voice("saw", 75,
+              "E5 . G5 . A5 . G5 . E5 . . . . . . . "
+              ". . B4 . C5 . B4 . A4 . . . G4 . - ."),
+        voice("triangle", 100,
+              "E2 . . . B1 . . . E2 . . . B1 . . . "
+              "E2 . . . B1 . . . E2 . . . B2 . . ."),
+        voice("noise", 50,
+              "k . . . s . . . k . . . s . . . "
+              "k . . . s . . . k . s . s s s ."),
+        None,
+    ],
+    [  # B: the answer, up a fourth
+        voice("saw", 75,
+              "B5 . B5 . C6 . B5 . A5 . G5 . A5 . B5 . "
+              "G5 . G5 . A5 . G5 . F5 . E5 . F5 . . ."),
+        voice("triangle", 100,
+              "B1 . B1 . B2 . B1 . G1 . G1 . A1 . A1 . "
+              "B1 . B1 . B2 . B1 . E2 . E2 . B1 . E2 ."),
+        voice("noise", 50,
+              "k . h . s . h . k . h . s . h . "
+              "k . h . s . h . s . s . h h h ."),
+        None,
+    ],
+    [  # C: D dark
+        voice("saw", 75,
+              "D5 . . . E5 . . . G5 . . . E5 . . . "
+              "D5 . . . . . . . C5 . D5 . E5 . . ."),
+        voice("triangle", 100,
+              "D2 . . . A1 . . . D2 . . . A1 . . . "
+              "D2 . . . C2 . . . A1 . . . G1 . . ."),
+        voice("noise", 50,
+              "k . . . s . . . k . . . s . . . "
+              "k . . . s . . . k . . . s . . ."),
+        None,
+    ],
+    [  # D: the tight turn
+        voice("saw", 75,
+              "B4 . C5 . D5 . C5 . B4 . . . E5 . . . "
+              "A5 . B5 . A5 . G5 . F5 . E5 . . . . ."),
+        voice("triangle", 100,
+              "B1 . . . G1 . . . B1 . . . F2 . . . "
+              "G1 . . . G1 . . . B1 . . . E2 . . ."),
+        voice("noise", 50,
+              "k . . . s . . . . . h . s . h . "
+              "k . . . s . . . k . s . s . s ."),
+        None,
+    ],
+    [  # E: the high wail
+        voice("saw", 75,
+              "E6 . D6 . C6 . B5 . C6 . B5 . A5 . G5 . "
+              "E5 . . . . . . . . . . . . . - ."),
+        voice("triangle", 100,
+              "E2 . E2 . E2 . E2 . B1 . B1 . E2 . E2 . "
+              "E2 . E2 . E2 . E2 . B2 . B2 . E2 . E2 ."),
+        voice("noise", 50,
+              "h . h . h . h . h . h . h . h . "
+              "h . h . h . h . s s s . k . . ."),
+        None,
+    ],
+    [  # F: the stinger that restarts the vamp
+        voice("saw", 75,
+              "E5 - E5 - E5 - - . . . . . . . . . "
+              "B5 - B5 - A5 - G5 - . . . . . . . ."),
+        voice("triangle", 100,
+              "E2 - E2 - E2 - - . . . . . . E2 . . "
+              "B1 - B1 - B1 - E2 - . . . . . E2 . ."),
+        voice("noise", 50,
+              "k - k - s - - . . . . . . . . . "
+              "s - s - s - h h k . . . . . . ."),
+        None,
+    ],
+]
+
+TABLE_ARRANGEMENT = [0, 1, 0, 2, 3, 1, 4, 2, 3, 4, 5, 0, 3, 2]  # 14 cells, 59.7 s
+
+# "EMPTY POOL": the animation preview. A dubby near-empty sway in C, room to
+# study the sprites in. Tempo 32: 14 cells make 59.7 s.
+PREVIEW = [
+    [  # A: C, almost nothing
+        voice("saw", 50,
+              "C5 . . . . . . . E5 . . . . . . . "
+              "D5 . . . . . . . C5 . . . . . . ."),
+        voice("triangle", 50,
+              "C2 . . . . . . . G1 . . . . . . . "
+              "C2 . . . . . . . G1 . . . . . . ."),
+        voice("noise", 25,
+              "h . . . . . . . k . . . . . . . "
+              "h . . . . . . . s . . . . . . ."),
+        None,
+    ],
+    [  # B: a little more
+        voice("saw", 50,
+              "E5 . . . G5 . . . E5 . . . . . . . "
+              "A5 . . . G5 . . . E5 . . . D5 . . ."),
+        voice("triangle", 50,
+              "C2 . . . C2 . . . G1 . . . E2 . . . "
+              "A1 . . . A1 . . . E2 . . . G1 . . ."),
+        voice("noise", 25,
+              "k . . . h . . . s . . . h . . . "
+              "k . . . h . k . s . . . h . . ."),
+        None,
+    ],
+    [  # C: over F
+        voice("saw", 50,
+              "F5 . . . E5 . . . D5 . . . . . . . "
+              "C5 . . . D5 . . . E5 . . . . . . ."),
+        voice("triangle", 50,
+              "F1 . . . C2 . . . F1 . . . C2 . . . "
+              "A1 . . . F2 . . . C2 . . . C2 . . ."),
+        voice("noise", 25,
+              "k . . . . . . . h . . . . . . . "
+              "k . . . . . . . s . . . . . . ."),
+        None,
+    ],
+    [  # D: the eighth-note lift
+        voice("saw", 50,
+              "D5 . E5 . F5 . G5 . A5 . . . G5 . . . "
+              "E5 . D5 . C5 . . . D5 . . . . . . ."),
+        voice("triangle", 50,
+              "G1 . . . G1 . . . C2 . . . B1 . . . "
+              "A1 . . . A1 . . . E2 . . . E2 . . ."),
+        voice("noise", 25,
+              "s . . . h . . . k . . . h . . . "
+              "k . . . h . s . s . . . h . . ."),
+        None,
+    ],
+    [  # E: back through G
+        voice("saw", 50,
+              "G5 . . . . . . . E5 . . . C5 . . . "
+              "D5 . . . E5 . . . G5 . . . . . . ."),
+        voice("triangle", 50,
+              "C2 . . . G1 . . . C2 . . . E2 . . . "
+              "G1 . . . C2 . . . G1 . . . B1 . . ."),
+        voice("noise", 25,
+              "k . . . s . . . h . . . h . . . "
+              "k . . . h . s . . . h . s s . ."),
+        None,
+    ],
+    [  # F: the long fade to C
+        voice("saw", 50,
+              "C5 . . . . . . . . . . . . . . . "
+              "E5 . . . . . . . C5 . . . . . . ."),
+        voice("triangle", 50,
+              "C2 . . . . . . . . . . . . . . . "
+              "G1 . . . C2 . . . C2 . . . . . . ."),
+        voice("noise", 25,
+              "k . . . . . . . . . . . . . . . "
+              "s . s . . . h . . . . . . . . ."),
+        None,
+    ],
+]
+
+PREVIEW_ARRANGEMENT = [0, 1, 2, 3, 0, 4, 1, 2, 5, 3, 4, 0, 1, 2]  # 14 cells, 59.7 s
+
 SONGS = {
     "play": zmt("PIPE DREAM", 28, PLAY, PLAY_ARRANGEMENT),
     "title": zmt("HANG TEN", 32, TITLE, TITLE_ARRANGEMENT),
+    "judges": zmt("GREEN ROOM", 28, JUDGES, JUDGES_ARRANGEMENT),
+    "table": zmt("TALLY HALL", 32, TABLE, TABLE_ARRANGEMENT),
+    "preview": zmt("EMPTY POOL", 32, PREVIEW, PREVIEW_ARRANGEMENT),
 }
 
 

@@ -97,6 +97,7 @@ static void launch(uint16_t index, int16_t drift) {
     /* Face into the pipe; only a spin changes that while in the air */
     rider.facing_left = drift < 0;
     rider.mode = RIDER_AIR;
+    rider.launched = 1;
 }
 
 static void start_bail(uint8_t reason) {

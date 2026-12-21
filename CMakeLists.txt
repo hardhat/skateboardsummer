@@ -43,6 +43,7 @@ add_executable(${target_name}
   src/rider.c
   src/score.c
   src/scene.c
+  src/sfx.c
   src/skater.c
   assets/pipe_profile.c
 )

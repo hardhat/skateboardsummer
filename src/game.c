@@ -14,6 +14,7 @@
 #include "rider.h"
 #include "score.h"
 #include "scene.h"
+#include "sfx.h"
 #include "skater.h"
 #include "skater_frames.h"
 
@@ -22,6 +23,10 @@
 #define ATTEMPT_FRAMES  (60 * 60)  /* 60 seconds per attempt */
 #define ATTEMPTS        3
 #define POPUP_FRAMES    90
+
+/* The hiscore table cells are columns 5..14 (screen x 80..240): park the
+ * skater standing in the left margin instead, its 48 px cluster at x 8..72. */
+#define SKATER_PARK_X   (32 - SKATER_CENTER_X + SPRITE_OFFSET)
 
 enum { ST_TITLE, ST_PLAY, ST_PAUSE, ST_PREVIEW, ST_JUDGES, ST_TABLE };
 
@@ -154,14 +159,17 @@ static void play_update(uint16_t buttons, uint16_t pressed) {
 
     rider_update(buttons);
 
+    if (rider.launched) fx_air();
     if (rider.landed_n) {
         uint16_t points = score_landed(rider.combo, rider.landed_n, rider.landed_height);
         best = rider.combo[0];
         for (i = 1; i < rider.landed_n; i++) {
             if (rider.combo[i] > best) best = rider.combo[i];
         }
+        fx_land();
         show_popup(score_trick_name(best), points);
     } else if (rider.bailed) {
+        fx_bail();
         score_bail();
         show_popup(rider.bail_reason == BAIL_FAKIE ? "FAKIE!"
                  : rider.bail_reason == BAIL_ANGLE ? "SLAM!" : "BAIL", 0);
@@ -174,17 +182,26 @@ static void play_update(uint16_t buttons, uint16_t pressed) {
 
     /* The attempt ends when the clock runs out and the skater is back on the board */
     if (!time_left && rider.mode == RIDER_RIDE && !rider.bail_tick) {
+        dbg_song_err = bgm_load_file("judges.zmt"); /* the results get their own song */
+        bgm_play();
         state = ST_JUDGES;
         show_judges();
     }
 }
 
 /* The attempt's score is posted; START rides the next attempt, or ends the run */
-static void judges_update(uint16_t pressed) {
-    int8_t rank;
+/* Stand the skater in the left margin. hiscore_add blocks in its own vblank
+ * loop showing the table for the initials entry, so the game loop cannot move
+ * the sprites in there: they must already be out of the table's way. */
+static void skater_park(void) {
+    skater_stream(SKATER_ANIM_PUMP_FIRST + RIDER_STAND_FRAME);
+    gfx_wait_vblank(ctx);
+    skater_present(ctx, SKATER_PARK_X, PIPE_FLOOR_Y - SKATER_FEET_Y + SPRITE_OFFSET, 0);
+    gfx_wait_end_vblank(ctx);
+}
 
-    if (pressed & BUTTON_SELECT) {
-        state = ST_TITLE;
+static void judges_update(uint16_t pressed) {
+    if (pressed & BUTTON_SELECT) {        state = ST_TITLE;
         show_title();
     }
     if (!(pressed & BUTTON_START)) return;
@@ -192,6 +209,9 @@ static void judges_update(uint16_t pressed) {
     if (attempt < ATTEMPTS) {
         attempt++;
         start_attempt();
+        dbg_song_err = bgm_load_file("play.zmt"); /* back to the run song */
+        bgm_play();
+        fx_start();
         state = ST_PLAY;
         return;
     }
@@ -201,17 +221,18 @@ static void judges_update(uint16_t pressed) {
     fmt(copy(line, ""), score_total);
     hud_text_centered(line, 6);
     bgm_mute(); /* hiscore_add blocks in its own loop: stop any held note first */
-    rank = hiscore_add(score_total);
+    skater_park(); /* and stand the skater clear of the table it is about to show */
+    hiscore_add(score_total);
     input_flush();
-    if (rank >= 0) {
-        state = ST_TITLE;
-        attempt = 1;
-        show_title();
-    } else {
-        hiscore_show();
-        hud_text_centered("PRESS START", 14);
-        state = ST_TABLE;
-    }
+    /* Whether the score made the table or not, show it from the game loop so
+     * TALLY HALL ticks under it: hiscore_add has already shown the table for
+     * the initials entry and hidden it again, all of that necessarily silent
+     * because the library blocks inside its own vblank loop. */
+    hiscore_show();
+    hud_text_centered("PRESS START", 14);
+    dbg_song_err = bgm_load_file("table.zmt"); /* the table gets its own song */
+    bgm_play();
+    state = ST_TABLE;
 }
 
 void game_run(gfx_context* context) {
@@ -220,10 +241,23 @@ void game_run(gfx_context* context) {
     int16_t sprite_x, sprite_y;
 
     ctx = context;
+
+    /* The whole sprite table in video RAM is live hardware, not just what the
+     * game writes: whatever slots the OS boot screen left behind render with
+     * the game's tiles (its skater-shaped cells landed on the skater's double
+     * buffer). Blank every slot but the skater's six once, at startup. */
+    {
+        static gfx_sprite blank; /* zeros: 16x16 tile 0 at screen -16,-16 */
+        uint8_t slot;
+        for (slot = SKATER_SPRITES; slot < GFX_SPRITES_COUNT; slot++)
+            gfx_sprite_render(ctx, slot, &blank);
+    }
+
     hud_init(ctx);
     hiscore_cfg.context = ctx;
     hiscore_init(&hiscore_cfg);
     bgm_init();
+    fx_init(); /* after zmt_reset: the ZGDK order is chip reset, tracker, sfx */
 
     state = ST_TITLE;
     attempt = 1;
@@ -238,10 +272,15 @@ void game_run(gfx_context* context) {
         dbg_state = state;
         dbg_time_left = time_left;
 
-        /* Pause and the preview freeze the song, every other screen advances it.
-         * Tick before the switch: the frame that enters a silent state must not
-         * play one more step after the mute. */
-        if (state != ST_PAUSE && state != ST_PREVIEW) bgm_tick();
+        /* Only the pause is silent; every screen advances its own song.
+         * Tick before the switch: the frame that enters the pause must not
+         * play one more step after the mute. fx_restore undoes the mute bgm_mute
+         * put on the effect voice when a silent state is left. */
+        if (state != ST_PAUSE) {
+            bgm_tick();
+            fx_restore();
+            fx_tick();
+        }
 
         switch (state) {
             case ST_TITLE:
@@ -253,6 +292,8 @@ void game_run(gfx_context* context) {
                     preview_return = ST_TITLE;
                     preview_reset();
                     bgm_mute();
+                    dbg_song_err = bgm_load_file("preview.zmt"); /* the preview sways to its own song */
+                    bgm_play();
                     hud_clear();
                     state = ST_PREVIEW;
                 }
@@ -262,6 +303,7 @@ void game_run(gfx_context* context) {
                     start_attempt();
                     dbg_song_err = bgm_load_file("play.zmt"); /* the run gets the surf riff */
                     bgm_play();
+                    fx_start();
                     state = ST_PLAY;
                 }
                 break;
@@ -280,6 +322,8 @@ void game_run(gfx_context* context) {
                     preview_return = ST_PAUSE;
                     preview_reset();
                     bgm_mute();
+                    dbg_song_err = bgm_load_file("preview.zmt");
+                    bgm_play();
                     hud_clear();
                     state = ST_PREVIEW;
                 }
@@ -293,7 +337,14 @@ void game_run(gfx_context* context) {
                 preview_frame = preview_update(buttons);
                 if (pressed & BUTTON_START) {
                     if (preview_return == ST_TITLE) show_title();
-                    else hud_text_centered("PAUSED", 7);
+                    else {
+                        /* back under the pause: kill the preview note, and have
+                         * the run song ready to resume when START unfreezes it */
+                        bgm_mute();
+                        dbg_song_err = bgm_load_file("play.zmt");
+                        bgm_play();
+                        hud_text_centered("PAUSED", 7);
+                    }
                     state = preview_return;
                 }
                 break;
@@ -323,6 +374,11 @@ void game_run(gfx_context* context) {
             frame = preview_frame;
             facing = preview_facing_left;
             sprite_x = 160 - SKATER_CENTER_X + SPRITE_OFFSET;
+            sprite_y = PIPE_FLOOR_Y - SKATER_FEET_Y + SPRITE_OFFSET;
+        } else if (state == ST_TABLE) {
+            frame = SKATER_ANIM_PUMP_FIRST + RIDER_STAND_FRAME;
+            facing = 0;
+            sprite_x = SKATER_PARK_X; /* the table fills the middle of the screen */
             sprite_y = PIPE_FLOOR_Y - SKATER_FEET_Y + SPRITE_OFFSET;
         } else {
             frame = SKATER_ANIM_PUMP_FIRST + RIDER_STAND_FRAME;

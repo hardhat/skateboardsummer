@@ -60,6 +60,7 @@ typedef struct {
     uint8_t air_tick;    /* game frames in the air, for the air animation */
     uint8_t landed_n;    /* set for one frame after a clean landing: size of the combo landed */
     uint8_t landed_height; /* height of that air above the lip, in pixels */
+    uint8_t launched;    /* set for one frame when the board leaves a lip */
     uint8_t bailed;      /* set for one frame when a bail starts */
     uint8_t bail_reason; /* which BAIL_* check failed on that bail */
     int16_t peak_y;      /* highest board position this air, in 1/64 px */
