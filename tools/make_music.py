@@ -165,17 +165,18 @@ PLAY_ARRANGEMENT = [0, 1, 2, 3, 0, 4]  # A A' B C A D, 22.4 s before the loop
 
 # "HANG TEN": the title song, laid back to set the scene. Long saw notes over a
 # walking triangle bass and a soft kit, C major with a D minor turn.
+# Played an octave down: saw lead around octave 4, bass walking octave 1 and 2.
 # Tempo 32: 8 frames a sixteenth, 112.5 bpm, and each 2-bar pattern 4.3 s.
 # Six patterns over eleven cells is about 47 s, and with the four-slot pattern
 # pool of src/music.c it keeps decoding sections as the song goes around.
 TITLE = [
     [  # A: over C, easy quarters
         voice("saw", 50,
-              "E5 . . . G5 . . . E5 . . . D5 . . . "
-              "C5 . . . . . . . D5 . E5 . - . . ."),
+              "E4 . . . G4 . . . E4 . . . D4 . . . "
+              "C4 . . . . . . . D4 . E4 . - . . ."),
         voice("triangle", 75,
-              "C3 . . . G2 . . . C3 . . . G2 . . . "
-              "C3 . . . E3 . . . G2 . . . A2 . . ."),
+              "C2 . . . G1 . . . C2 . . . G1 . . . "
+              "C2 . . . E2 . . . G1 . . . A1 . . ."),
         voice("noise", 25,
               "k . . . h . . . s . . . h . . . "
               "k . . . h . k . s . . . h . . ."),
@@ -183,11 +184,11 @@ TITLE = [
     ],
     [  # A': the turn back down
         voice("saw", 50,
-              "E5 . . . G5 . . . A5 . . . G5 . . . "
-              "E5 . . . . . . . D5 . C5 . - . . ."),
+              "E4 . . . G4 . . . A4 . . . G4 . . . "
+              "E4 . . . . . . . D4 . C4 . - . . ."),
         voice("triangle", 75,
-              "C3 . . . G2 . . . C3 . . . G2 . . . "
-              "A2 . . . F2 . . . G2 . . . C3 . . ."),
+              "C2 . . . G1 . . . C2 . . . G1 . . . "
+              "A1 . . . F1 . . . G1 . . . C2 . . ."),
         voice("noise", 25,
               "k . . . h . . . s . . . h . . . "
               "k . . . h . k . s . s . s . h ."),
@@ -195,11 +196,11 @@ TITLE = [
     ],
     [  # B: lifting over F
         voice("saw", 50,
-              "A5 . . . G5 . . . E5 . . . G5 . . . "
-              "A5 . . . . . . . B5 . A5 . G5 . . ."),
+              "A4 . . . G4 . . . E4 . . . G4 . . . "
+              "A4 . . . . . . . B4 . A4 . G4 . . ."),
         voice("triangle", 75,
-              "F2 . . . C3 . . . F2 . . . C3 . . . "
-              "A2 . . . E3 . . . G2 . . . G2 . . ."),
+              "F1 . . . C2 . . . F1 . . . C2 . . . "
+              "A1 . . . E2 . . . G1 . . . G1 . . ."),
         voice("noise", 25,
               "k . . . h . . . s . . . h . . . "
               "k . . . h . k . s . . . h . . ."),
@@ -207,11 +208,11 @@ TITLE = [
     ],
     [  # B': the peak, over D minor then G
         voice("saw", 50,
-              "B5 . . . A5 . . . G5 . . . E5 . . . "
-              "D5 . . . E5 . . . G5 . . . A5 . . ."),
+              "B4 . . . A4 . . . G4 . . . E4 . . . "
+              "D4 . . . E4 . . . G4 . . . A4 . . ."),
         voice("triangle", 75,
-              "D3 . . . A2 . . . E3 . . . B2 . . . "
-              "C3 . . . G2 . . . G2 . . . G2 . . ."),
+              "D2 . . . A1 . . . E2 . . . B1 . . . "
+              "C2 . . . G1 . . . G1 . . . G1 . . ."),
         voice("noise", 25,
               "k . . . h . . . s . . . h . . . "
               "k . . . k . h . s . . . s . h ."),
@@ -219,11 +220,11 @@ TITLE = [
     ],
     [  # C: the high countermelody in eighths
         voice("saw", 50,
-              "G5 . A5 . B5 . C6 . B5 . A5 . G5 . E5 . "
-              "G5 . A5 . G5 . E5 . D5 . C5 . - . . ."),
+              "G4 . A4 . B4 . C5 . B4 . A4 . G4 . E4 . "
+              "G4 . A4 . G4 . E4 . D4 . C4 . - . . ."),
         voice("triangle", 75,
-              "C3 . . . C3 . . . G2 . . . G2 . . . "
-              "A2 . . . A2 . . . G2 . . . G2 . . ."),
+              "C2 . . . C2 . . . G1 . . . G1 . . . "
+              "A1 . . . A1 . . . G1 . . . G1 . . ."),
         voice("noise", 25,
               "k . h . s . h . k . h . s . h . "
               "k . h . k . h . s . s . s . h ."),
@@ -231,11 +232,11 @@ TITLE = [
     ],
     [  # tag: settling back to C, leaving room before the loop wraps
         voice("saw", 50,
-              "C5 . . . . . . . D5 . . . E5 . . . "
-              "G5 . . . . . . . E5 . . . C5 . - ."),
+              "C4 . . . . . . . D4 . . . E4 . . . "
+              "G4 . . . . . . . E4 . . . C4 . - ."),
         voice("triangle", 75,
-              "F2 . . . . . . . A2 . . . E3 . . . "
-              "C3 . . . . . . . G2 . . . C3 . . ."),
+              "F1 . . . . . . . A1 . . . E2 . . . "
+              "C2 . . . . . . . G1 . . . C2 . . ."),
         voice("noise", 25,
               "k . . . . . . . s . . . . . . . "
               "k . . . . . . . s . s . h . . ."),
