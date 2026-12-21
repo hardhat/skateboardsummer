@@ -4,15 +4,17 @@
 # See LICENSE for the full text.
 
 """
-make_music: write the background music as a ZMT file (assets/play.zmt) and embed
-it in the program through the generated header build/generated/bgm_play.h.
+make_music: write the background songs as ZMT files (play.zmt, title.zmt) into
+the --out-dir folders (assets/ to keep, bin/ for the game to load from h:/bin/).
 
-ZMT is the tracker format src/music.c plays with ZGDK's tracker (zmt_rom_load and
-one zmt_tick per game frame). A pattern is 32 sixteenth steps and the tempo is
-frames per quarter note, so a step is tempo/4 frames. Songs take voices 1 to 3
-(lead square, bass triangle, drums noise); voice 4 stays free for the effects,
-the ZGDK sfx convention. An arrangement cell repeats patterns, and the tracker
-wraps to the first one when the list runs out, so the song loops forever.
+ZMT is the tracker format src/music.c plays with ZGDK's tracker: one zmt_tick
+per game frame, and one pattern decoded into RAM at a time (zmt_pattern_rom_load
+when the arrangement moves on), so the songs live in files, not in the program.
+A pattern is 32 sixteenth steps and the tempo is frames per quarter note, so a
+step is tempo/4 frames. Songs take voices 1 to 3 (lead, bass, noise drums);
+voice 4 stays free for the effects, the ZGDK sfx convention. An arrangement cell
+repeats patterns, and the tracker wraps to the first one when the list runs out,
+so a song loops forever. The target is a loop around 60 s.
 
 Step tokens: '.' hold, '-' note off, notes like 'C5' or 'F#4', and drum hits
 'k' kick, 's' snare, 'h' hat on the noise voice. A '.' after a drum hit stops
@@ -91,9 +93,9 @@ def zmt(title, tempo, patterns, arrangement):
     return out
 
 
-# "PIPE DREAM": a surf run down the pool. E Phrygian dominant (E F G# A B C D),
-# the Misirlou scale, tremolo-picked sixteenths, octave-jumping eighths on the
-# bass, a kick and snare backbeat. Six 2-bar sections: A A' B [chorus] A [bridge].
+# "PIPE DREAM": the run song. A surf run down the pool. E Phrygian dominant
+# (E F G# A B C D), the Misirlou scale, tremolo-picked sixteenths, octave-
+# jumping eighths on the bass, a kick and snare backbeat.
 # Tempo 28 frames a quarter note: 7 frames a sixteenth, about 129 bpm (the frame
 # clock only allows 112.5, 128.6, 150 ...; 128.6 is the closest to 120).
 PLAY = [
@@ -159,50 +161,111 @@ PLAY = [
     ],
 ]
 
-ARRANGEMENT = [0, 1, 2, 3, 0, 4]  # A A' B C A D, 22.4 s before the loop
-SONG = zmt("PIPE DREAM", 28, PLAY, ARRANGEMENT)
+PLAY_ARRANGEMENT = [0, 1, 2, 3, 0, 4]  # A A' B C A D, 22.4 s before the loop
 
-HEADER = """// Copyright (c) 2026 Dale Wick
-// SPDX-License-Identifier: BSD-3-Clause
-// See LICENSE for the full license text.
+# "HANG TEN": the title song, laid back to set the scene. Long saw notes over a
+# walking triangle bass and a soft kit, C major with a D minor turn.
+# Tempo 32: 8 frames a sixteenth, 112.5 bpm, and each 2-bar pattern 4.3 s.
+# Six patterns over eleven cells is about 47 s, and with the four-slot pattern
+# pool of src/music.c it keeps decoding sections as the song goes around.
+TITLE = [
+    [  # A: over C, easy quarters
+        voice("saw", 50,
+              "E5 . . . G5 . . . E5 . . . D5 . . . "
+              "C5 . . . . . . . D5 . E5 . - . . ."),
+        voice("triangle", 75,
+              "C3 . . . G2 . . . C3 . . . G2 . . . "
+              "C3 . . . E3 . . . G2 . . . A2 . . ."),
+        voice("noise", 25,
+              "k . . . h . . . s . . . h . . . "
+              "k . . . h . k . s . . . h . . ."),
+        None,
+    ],
+    [  # A': the turn back down
+        voice("saw", 50,
+              "E5 . . . G5 . . . A5 . . . G5 . . . "
+              "E5 . . . . . . . D5 . C5 . - . . ."),
+        voice("triangle", 75,
+              "C3 . . . G2 . . . C3 . . . G2 . . . "
+              "A2 . . . F2 . . . G2 . . . C3 . . ."),
+        voice("noise", 25,
+              "k . . . h . . . s . . . h . . . "
+              "k . . . h . k . s . s . s . h ."),
+        None,
+    ],
+    [  # B: lifting over F
+        voice("saw", 50,
+              "A5 . . . G5 . . . E5 . . . G5 . . . "
+              "A5 . . . . . . . B5 . A5 . G5 . . ."),
+        voice("triangle", 75,
+              "F2 . . . C3 . . . F2 . . . C3 . . . "
+              "A2 . . . E3 . . . G2 . . . G2 . . ."),
+        voice("noise", 25,
+              "k . . . h . . . s . . . h . . . "
+              "k . . . h . k . s . . . h . . ."),
+        None,
+    ],
+    [  # B': the peak, over D minor then G
+        voice("saw", 50,
+              "B5 . . . A5 . . . G5 . . . E5 . . . "
+              "D5 . . . E5 . . . G5 . . . A5 . . ."),
+        voice("triangle", 75,
+              "D3 . . . A2 . . . E3 . . . B2 . . . "
+              "C3 . . . G2 . . . G2 . . . G2 . . ."),
+        voice("noise", 25,
+              "k . . . h . . . s . . . h . . . "
+              "k . . . k . h . s . . . s . h ."),
+        None,
+    ],
+    [  # C: the high countermelody in eighths
+        voice("saw", 50,
+              "G5 . A5 . B5 . C6 . B5 . A5 . G5 . E5 . "
+              "G5 . A5 . G5 . E5 . D5 . C5 . - . . ."),
+        voice("triangle", 75,
+              "C3 . . . C3 . . . G2 . . . G2 . . . "
+              "A2 . . . A2 . . . G2 . . . G2 . . ."),
+        voice("noise", 25,
+              "k . h . s . h . k . h . s . h . "
+              "k . h . k . h . s . s . s . h ."),
+        None,
+    ],
+    [  # tag: settling back to C, leaving room before the loop wraps
+        voice("saw", 50,
+              "C5 . . . . . . . D5 . . . E5 . . . "
+              "G5 . . . . . . . E5 . . . C5 . - ."),
+        voice("triangle", 75,
+              "F2 . . . . . . . A2 . . . E3 . . . "
+              "C3 . . . . . . . G2 . . . C3 . . ."),
+        voice("noise", 25,
+              "k . . . . . . . s . . . . . . . "
+              "k . . . . . . . s . s . h . . ."),
+        None,
+    ],
+]
 
-/* Generated by tools/make_music.py, do not edit. */
-#ifndef BGM_PLAY_H
-#define BGM_PLAY_H
+TITLE_ARRANGEMENT = [0, 1, 2, 3, 4, 5, 2, 3, 0, 1, 5]  # ~47 s, 6 patterns > the pool of 4
 
-/* "PIPE DREAM", the title and run song: %(len)d bytes, %(patterns)d patterns */
-#define BGM_PLAY_LEN %(len)d
-#define BGM_PLAY_PATTERNS %(patterns)d
-
-static const uint8_t bgm_play_zmt[] = {
-%(body)s
-};
-
-#endif
-"""
+SONGS = {
+    "play": zmt("PIPE DREAM", 28, PLAY, PLAY_ARRANGEMENT),
+    "title": zmt("HANG TEN", 32, TITLE, TITLE_ARRANGEMENT),
+}
 
 
 def main():
     root = Path(__file__).resolve().parent.parent
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--zmt-out", type=Path, default=root / "assets" / "play.zmt")
-    ap.add_argument("--header-out", type=Path, required=True)
+    ap.add_argument("--out-dir", type=Path, action="append",
+                    help="folder to write each <song>.zmt into (repeatable)")
     args = ap.parse_args()
 
-    args.zmt_out.parent.mkdir(parents=True, exist_ok=True)
-    args.zmt_out.write_bytes(SONG)
+    for out_dir in args.out_dir or [root / "assets"]:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for name, song in SONGS.items():
+            (out_dir / f"{name}.zmt").write_bytes(song)
 
-    rows = "\n".join(
-        "    " + ", ".join(f"0x{b:02X}" for b in SONG[i:i + 12]) + ","
-        for i in range(0, len(SONG), 12)
-    )
-    args.header_out.parent.mkdir(parents=True, exist_ok=True)
-    args.header_out.write_text(
-        HEADER % {"len": len(SONG), "patterns": len(PLAY), "body": rows},
-        newline="\n",
-    )
-    print(f"{args.zmt_out.name}: {len(SONG)} bytes, {len(PLAY)} patterns, "
-          f"{len(ARRANGEMENT)} sections, tempo {SONG[0x10]}")
+    for name, song in SONGS.items():
+        print(f"{name}.zmt: {len(song)} bytes, {song[0x11]} patterns, "
+              f"tempo {song[0x10]}")
 
 
 if __name__ == "__main__":

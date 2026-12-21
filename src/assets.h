@@ -19,12 +19,20 @@ zos_dev_t asset_open(const char* name, const char* path);
 zos_err_t asset_read(zos_dev_t dev, void* buffer, uint16_t bytes);
 
 /*
- * Bounce buffer for loading into memory that is not mapped: a chunk is read into it, then
- * copied by DMA to its physical destination (a palloc'd page or video memory). The buffer
- * sits at a fixed address so it can never straddle a 16 KB page, which neither read() nor
- * the DMA allows. See asset_load_chunks.
+ * Scratch page at 0xE000, between the program below it and the stack above it.
+ * It starts life as the bounce buffer for loading into memory that is not
+ * mapped: a chunk is read into it, then copied by DMA to its physical
+ * destination (a palloc'd page or video memory). The buffer sits at a fixed
+ * address so it can never straddle a 16 KB page, which neither read() nor the
+ * DMA allows. Only the boot load uses it, so src/music.c reuses the whole page
+ * afterwards to hold the ZMT bytes of the current song. The linker does not
+ * check absolute placements against the program, so the program must stay
+ * below ASSET_SCRATCH_ADDR (watch s__HEAP in the map file).
  */
+#define ASSET_SCRATCH_ADDR 0xE000
+#define ASSET_SCRATCH_BYTES 4096
 #define ASSET_CHUNK_BYTES 2304
+extern uint8_t __at(ASSET_SCRATCH_ADDR) asset_scratch[ASSET_SCRATCH_BYTES];
 
 /*
  * Read `bytes` from `dev` in chunks of at most ASSET_CHUNK_BYTES and DMA each chunk to the

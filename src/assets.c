@@ -43,18 +43,16 @@ zos_err_t asset_read(zos_dev_t dev, void* buffer, uint16_t bytes) {
 }
 
 /*
- * The program occupies 0x4000 upwards and the stack grows down from 0xFFFF, so the bounce
- * buffer lives in between at a fixed address in the last page. The linker does not check
- * absolute placements, so the program must stay below ASSET_BOUNCE_ADDR.
+ * The program occupies 0x4000 upwards and the stack grows down from 0xFFFF, so the scratch
+ * page lives in between at a fixed address; see the comment in assets.h.
  */
-#define ASSET_BOUNCE_ADDR 0xE000
-static uint8_t __at(ASSET_BOUNCE_ADDR) bounce[ASSET_CHUNK_BYTES];
+uint8_t __at(ASSET_SCRATCH_ADDR) asset_scratch[ASSET_SCRATCH_BYTES];
 
 zos_err_t asset_load_chunks(zos_dev_t dev, uint32_t destination, uint16_t bytes) {
-    uint32_t source = zvb_dma_virt_to_phys(bounce);
+    uint32_t source = zvb_dma_virt_to_phys(asset_scratch);
     while (bytes) {
         uint16_t chunk = bytes < ASSET_CHUNK_BYTES ? bytes : ASSET_CHUNK_BYTES;
-        zos_err_t err = asset_read(dev, bounce, chunk);
+        zos_err_t err = asset_read(dev, asset_scratch, chunk);
         if (err != ERR_SUCCESS) return err;
         dma_copy(source, destination, chunk);
         destination += chunk;

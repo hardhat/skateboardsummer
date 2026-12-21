@@ -86,20 +86,21 @@ add_custom_command(
     COMMENT "Converting scene and skater assets"
     VERBATIM
 )
-# The background music: tools/make_music.py writes assets/play.zmt and the header
-# with the same bytes embedded in the program (src/music.c reads them with the tracker).
-set(PLAY_ZMT ${CMAKE_CURRENT_LIST_DIR}/assets/play.zmt)
-set(BGM_HEADER ${GENERATED_DIR}/bgm_play.h)
+# The background music: tools/make_music.py writes each song as a ZMT into assets/ (kept for
+# reference) and into bin/ (the game loads songs from h:/bin/ at runtime, see src/music.c).
+set(MUSIC_ZMTS
+    ${CMAKE_CURRENT_LIST_DIR}/assets/play.zmt ${CMAKE_CURRENT_LIST_DIR}/assets/title.zmt
+    ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/play.zmt ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/title.zmt)
 add_custom_command(
-    OUTPUT ${PLAY_ZMT} ${BGM_HEADER}
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${GENERATED_DIR}
+    OUTPUT ${MUSIC_ZMTS}
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/tools/make_music.py
-            --zmt-out ${PLAY_ZMT} --header-out ${BGM_HEADER}
+            --out-dir ${CMAKE_CURRENT_LIST_DIR}/assets
+            --out-dir ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
     DEPENDS ${CMAKE_CURRENT_LIST_DIR}/tools/make_music.py
     COMMENT "Writing the background music"
     VERBATIM
 )
-add_custom_target(${target_name}_assets ALL DEPENDS ${SCENE_ZSC} ${SKATER_ZFR} ${SKATER_HEADER} ${FONT_HEADER} ${PLAY_ZMT} ${BGM_HEADER})
+add_custom_target(${target_name}_assets ALL DEPENDS ${SCENE_ZSC} ${SKATER_ZFR} ${SKATER_HEADER} ${FONT_HEADER} ${MUSIC_ZMTS})
 add_dependencies(${target_name} ${target_name}_assets)
 
 # -------------------------------

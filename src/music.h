@@ -5,18 +5,26 @@
 #ifndef SKATE_MUSIC_H
 #define SKATE_MUSIC_H
 
+#include <zos_errors.h>
+
 /*
- * Background music: ZMT tracks written by tools/make_music.py and played by
- * ZGDK's tracker. Songs use voices 1 to 3 (lead, bass, noise drums); voice 4
- * stays free for sound effects. The one song's bytes live in the program, so
- * the title and the runs start it without touching storage. The bgm_ names
- * keep clear of ZGDK's old music module, which <zgdk.h> already declares.
+ * Background music: ZMT songs written by tools/make_music.py, loaded from the
+ * h:/bin/ folder into the scratch page (assets.h) and played by ZGDK's
+ * tracker, four decoded patterns at a time with the rest decoded on demand
+ * from the song bytes. Songs use voices 1 to 3 (lead, bass, noise drums);
+ * voice 4 stays free for sound effects. The bgm_ names keep clear of ZGDK's
+ * old music module, which <zgdk.h> already declares.
  */
 
-/* Load the song and reset the sound chip (once, after the gfx init) */
+/* Reset the sound chip (once, after the gfx init) */
 void bgm_init(void);
 
-/* Restart the song from the top; the arrangement wraps around forever */
+/* Read a song file into the scratch page and get ready to play it. Until
+ * bgm_play is called the sequencer stays silent; a failed load leaves the
+ * previous song's bytes alone. */
+zos_err_t bgm_load_file(const char* name);
+
+/* Restart the loaded song from the top; the arrangement wraps around forever */
 void bgm_play(void);
 
 /* Silence the chip while the sequencer is frozen (pause, preview, the blocking

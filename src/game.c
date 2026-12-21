@@ -28,6 +28,8 @@ enum { ST_TITLE, ST_PLAY, ST_PAUSE, ST_PREVIEW, ST_JUDGES, ST_TABLE };
 /* Globals so the emulator console can watch the flow through the map file */
 uint8_t dbg_state;
 uint16_t dbg_time_left;
+uint16_t dbg_frames;   /* bumps once per game loop: proves the loop is alive */
+zos_err_t dbg_song_err; /* last bgm_load_file result (title at boot, run song on START) */
 
 static gfx_context* ctx;
 static uint8_t state;
@@ -73,6 +75,8 @@ static void show_title(void) {
     hud_text_centered("PRESS START", 9);
     hud_text_centered("B: ANIMATION PREVIEW", 13);
     hud_text_centered("SELECT QUIT", 14);
+    dbg_song_err = bgm_load_file("title.zmt"); /* every way back to the title brings its song back */
+    bgm_play();
 }
 
 static void update_hud(void) {
@@ -224,10 +228,10 @@ void game_run(gfx_context* context) {
     state = ST_TITLE;
     attempt = 1;
     score_total = 0;
-    show_title();
-    bgm_play();
+    show_title(); /* loads and starts the title song */
 
     while (true) {
+        dbg_frames++;
         buttons = input_read();
         pressed = buttons & ~previous;
         previous = buttons;
@@ -256,6 +260,8 @@ void game_run(gfx_context* context) {
                     score_total = 0;
                     attempt = 1;
                     start_attempt();
+                    dbg_song_err = bgm_load_file("play.zmt"); /* the run gets the surf riff */
+                    bgm_play();
                     state = ST_PLAY;
                 }
                 break;
